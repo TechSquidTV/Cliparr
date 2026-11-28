@@ -9,7 +9,7 @@
     "lint": "pnpm lint:eslint && pnpm lint:types",
     "lint:eslint": "cd ../.. && pnpm exec eslint --config config/eslint.config.js \"apps/www/src/**/*.astro\" \"apps/www/src/**/*.{ts,tsx}\" \"apps/www/scripts/**/*.ts\" \"apps/www/astro.config.ts\" \"apps/www/public/**/*.js\"",
     "lint:types": "astro-check && tsc --noEmit --project tsconfig.scripts.json",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "tsx --tsconfig tsconfig.test.json --test \"src/**/*.test.ts\"",
     "docs:sync": "tsx scripts/sync-readme.ts --write",
     "docs:check": "tsx scripts/sync-readme.ts --check",
     "clean": "rm -rf dist .astro"
