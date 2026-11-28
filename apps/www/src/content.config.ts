@@ -33,7 +33,7 @@ const docs = defineCollection({
         .optional(),
     })
     .refine((data) => data.schemaType !== "HowTo" || data.howTo, {
-      message: "howTo is required when schemaType is HowTo.",
+      error: "howTo is required when schemaType is HowTo.",
       path: ["howTo"],
     }),
 });
@@ -61,7 +61,7 @@ const blog = defineCollection({
         .optional(),
     })
     .refine((data) => !data.heroImage || Boolean(data.heroImageAlt?.trim()), {
-      message: "heroImageAlt is required when heroImage is set.",
+      error: "heroImageAlt is required when heroImage is set.",
       path: ["heroImageAlt"],
     }),
 });
