@@ -22,6 +22,8 @@ Compatibility protects users and self-hosters, including widely used undocumente
 
 Examples: renaming environment variables; changing required deployment configuration; forcing reauthentication; removing export formats; raising minimum browser, Plex, or Jellyfin requirements. Security fixes follow the same rule when they invalidate supported setups or workflows.
 
+Raising the minimum Node.js security patch within the same supported major is a patch release, with an explicit source-installation upgrade notice. Keep the secure minimum enforced; do not mark these updates with `!`. Node major changes and other incompatible runtime requirements still require a breaking-change review. Historical misclassifications are corrected by exact commit in `tools/release/corrections.mjs`, without rewriting main.
+
 Transparent automatic migrations preserving data and behavior, internal refactors, and coordinated frontend/server changes are not inherently breaking. `/api` and workspace packages are internal; changing them alone does not require `!`. Judge user/operator impact, not code churn or whether behavior was documented.
 
 For breaking changes, use `!` in commit/PR titles and explicitly warn affected users: explain the old/new behavior and required upgrade actions or lost capabilities. Do not add compatibility aliases or fallbacks.
