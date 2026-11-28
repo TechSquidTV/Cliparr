@@ -16,6 +16,7 @@ import {
   parseSemverTag,
   summarizeChanges,
 } from "#release/conventional.mjs";
+import { correctReleaseTitle } from "#release/corrections.mjs";
 import { writeGithubOutput } from "#release/github-output.mjs";
 
 const validChannels = new Set(["stable", "rc", "beta"]);
@@ -79,10 +80,21 @@ function getTags(target) {
   return output ? output.split("\n").filter(Boolean) : [];
 }
 
-function getCommitMessages(fromTag, target) {
+function getCommits(fromTag, target) {
   const range = fromTag ? `${fromTag}..${target}` : target;
-  const output = git(["log", "--first-parent", range, "--format=%x1e%B%x1f"]);
-  return parseGitLogMessages(output);
+  const output = git([
+    "log",
+    "--first-parent",
+    range,
+    "--format=%x1e%H%n%B%x1f",
+  ]);
+  return parseGitLogMessages(output).map((record) => {
+    const separator = record.indexOf("\n");
+    return {
+      sha: record.slice(0, separator),
+      message: record.slice(separator + 1),
+    };
+  });
 }
 
 function getShortSha(target) {
@@ -127,9 +139,9 @@ export function planRelease(arguments_) {
     );
   }
 
-  const messages = getCommitMessages(previousStableTag, arguments_.target);
-  const titles = messages.map((message) =>
-    extractReleaseTitleFromCommitMessage(message),
+  const commits = getCommits(previousStableTag, arguments_.target);
+  const titles = commits.map(({ sha, message }) =>
+    correctReleaseTitle(sha, extractReleaseTitleFromCommitMessage(message)),
   );
   const summary = summarizeChanges(titles);
 
@@ -167,7 +179,7 @@ export function planRelease(arguments_) {
     isPrerelease ? arguments_.channel : "rc",
   );
   const changesSincePrerelease = previousPrereleaseTag
-    ? getCommitMessages(previousPrereleaseTag, target).length
+    ? getCommits(previousPrereleaseTag, target).length
     : undefined;
   if (isPrerelease && changesSincePrerelease === 0) {
     throw new Error(`No new commits since ${previousPrereleaseTag}.`);
