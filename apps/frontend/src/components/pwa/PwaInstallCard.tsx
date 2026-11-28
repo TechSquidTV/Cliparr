@@ -1,5 +1,5 @@
 import { Share, Smartphone } from "lucide-react";
-import * as React from "react";
+import type * as React from "react";
 
 import { buttonClassName } from "#/components/ui/control-styles";
 import { cn } from "#/lib/cn";
