@@ -210,9 +210,7 @@ export function EditorSubtitlePanel({
                       <Menu.Item
                         key={subtitleTrackKey(track)}
                         disabled={!subtitles.canImportSubtitles}
-                        onClick={() =>
-                          subtitles.requestImport(subtitleTrackKey(track))
-                        }
+                        onClick={() => subtitles.requestImport(track)}
                         className={menuItemClasses}
                       >
                         <SubtitleTrackLabel track={track} />

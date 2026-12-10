@@ -62,6 +62,7 @@ export async function checkLocalEditorUpdates(browser, outDir, fixture) {
     const page = await context.newPage();
     await page.goto(url);
     await waitForOfflineEditor(page);
+    await page.getByText("Ready to edit offline.").waitFor();
     const second = await context.newPage();
     await second.goto(url);
     await waitForOfflineEditor(second);
@@ -95,7 +96,7 @@ export async function checkLocalEditorUpdates(browser, outDir, fixture) {
       .getByText("Could not download the update.", { exact: false })
       .waitFor();
     const retainedCaches = await cacheNames();
-    assert.ok(retainedCaches.includes(`cliparr-try-${originalVersion}`));
+    assert.deepEqual(retainedCaches, [`cliparr-try-${originalVersion}`]);
 
     deployment = "updated";
     assert.equal(await update(page), "installed");
@@ -128,6 +129,10 @@ export async function checkLocalEditorUpdates(browser, outDir, fixture) {
     for (const suffix of ["index.html", "nested/path"]) {
       await reopened.goto(new URL(suffix, url).href);
       await reopened.getByRole("heading", { name: "Capture A Clip" }).waitFor();
+      assert.equal(
+        await reopened.locator('link[rel="manifest"]').getAttribute("href"),
+        "/try/editor.webmanifest",
+      );
       assert.equal(
         await reopened
           .getByRole("link", { name: "Cliparr home" })

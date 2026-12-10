@@ -9,6 +9,7 @@ import {
   titleFromFileName,
   titleFromUrl,
 } from "@/components/editor/editorMedia";
+import { createLocalId } from "@/lib/createLocalId";
 import { VIDEO_PICKER_TYPES } from "@/lib/localMediaFormats";
 import { isHlsPlaylistUrl } from "@/lib/mediaSource";
 
@@ -66,17 +67,6 @@ interface BrowserWithFilePicker extends Window {
 }
 
 const memoryRecords = new Map<string, LocalMediaRecord>();
-
-function createId() {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-
-  return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function nowIsoString() {
   return new Date().toISOString();
@@ -300,7 +290,7 @@ export async function createLocalSessionFromFile(file: File) {
   const timestamps = nowIsoString();
   const metadata = fileMetadata(file);
   const record: MemoryFileRecord = {
-    id: createId(),
+    id: createLocalId(),
     kind: "memory-file",
     title: titleFromFileName(metadata.name),
     createdAt: timestamps,
@@ -339,7 +329,7 @@ export async function createLocalSessionFromPicker() {
     const metadata = fileMetadata(file);
     const timestamps = nowIsoString();
     const record: StoredFileHandleRecord = {
-      id: createId(),
+      id: createLocalId(),
       kind: "file-handle",
       title: titleFromFileName(metadata.name || handle.name),
       createdAt: timestamps,
@@ -383,7 +373,7 @@ export async function createLocalSessionFromUrl(
 
   const timestamps = nowIsoString();
   const record: StoredUrlRecord = {
-    id: createId(),
+    id: createLocalId(),
     kind: "url",
     title: titleFromUrl(validation.url),
     url: validation.url,

@@ -9,6 +9,10 @@ export async function checkLocalEditor(browser, url, fixture) {
   });
   try {
     await context.addInitScript(() => {
+      // Exercise the same ID generation available on HTTP self-hosted installs.
+      Object.defineProperty(globalThis.crypto, "randomUUID", {
+        value: undefined,
+      });
       Reflect.deleteProperty(globalThis, "showSaveFilePicker");
       Reflect.deleteProperty(globalThis, "showOpenFilePicker");
     });

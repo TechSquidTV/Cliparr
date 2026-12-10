@@ -125,12 +125,10 @@ export function useEditorAssetCapture(bindings: CaptureBindings) {
         ) {
           throw new Error("Capture subtitle font size must be from 16 to 150.");
         }
-        if (
-          trackKey &&
-          !subtitles.subtitleTracks.some(
-            (track) => subtitleTrackKey(track) === trackKey,
-          )
-        ) {
+        const requestedTrack = subtitles.subtitleTracks.find(
+          (track) => subtitleTrackKey(track) === trackKey,
+        );
+        if (trackKey && !requestedTrack) {
           throw new Error("Requested capture subtitle track is unavailable.");
         }
         if (subtitles.subtitleTracks.length === 0) {
@@ -144,8 +142,8 @@ export function useEditorAssetCapture(bindings: CaptureBindings) {
         if (!result.ok) {
           throw new Error("Timeline rejected the capture selection.");
         }
-        if (trackKey) {
-          subtitles.requestImport(trackKey);
+        if (requestedTrack) {
+          subtitles.requestImport(requestedTrack);
         }
         if (subtitleFontSize !== undefined) {
           subtitles.setSubtitleStyleSettings((settings) => ({
