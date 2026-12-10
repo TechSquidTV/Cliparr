@@ -62,10 +62,7 @@ export default function App() {
     void router.invalidate();
   }, [loading, providerSession]);
 
-  const disconnect = async () => {
-    await cliparrClient.disconnect().catch(() => {});
-    setProviderSession(null);
-  };
+  const auth = { providerSession, setProviderSession };
 
   if (loading) {
     return (
@@ -92,23 +89,8 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <AuthProvider
-        auth={{
-          providerSession,
-          setProviderSession,
-          disconnect,
-        }}
-      >
-        <RouterProvider
-          router={router}
-          context={{
-            auth: {
-              providerSession,
-              setProviderSession,
-              disconnect,
-            },
-          }}
-        />
+      <AuthProvider auth={auth}>
+        <RouterProvider router={router} context={{ auth }} />
       </AuthProvider>
     </TooltipProvider>
   );

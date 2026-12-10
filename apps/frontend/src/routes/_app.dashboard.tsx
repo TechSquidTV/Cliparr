@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
+import { cliparrClient } from "@/api/cliparrClient";
 import { useAuth } from "@/auth";
 import DashboardScreen from "@/components/dashboard/DashboardScreen";
 import { editorSessionFromCurrentlyPlaying } from "@/components/editor/editorMedia";
@@ -60,7 +61,10 @@ function DashboardRouteComponent() {
         onOpenSources={() => {
           void router.navigate({ to: "/sources" });
         }}
-        onDisconnect={auth.disconnect}
+        onSignOut={async () => {
+          await cliparrClient.signOut();
+          auth.setProviderSession(null);
+        }}
       />
       <LocalVideoOpenDialog
         canOpenUrl={Boolean(auth.providerSession)}
