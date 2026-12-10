@@ -86,15 +86,17 @@ image. Keep the migration blocked until production scans pass on both amd64 and
 arm64; do not repair the distroless image or suppress its findings.
 
 As a temporary release exception, the shared Debian slim toolchain installs
-Debian's released `zlib1g`, `libzstd1`, `libssl3t64`, and
-`openssl-provider-legacy` security updates through APT using
-`docker/upgrade-zlib.sh`. Development and capture inherit the updated toolchain.
+Debian's released zlib, zstd, OpenSSL, and glibc security updates through APT
+using `docker/upgrade-toolchain-packages.sh`. Development and capture inherit the
+updated toolchain.
 The toolchain requires `zlib1g` version `1:1.3.dfsg+really1.3.1-1+deb13u1` or
 newer to fix `CVE-2026-76844` and `CVE-2026-85091`, `libzstd1` version
 `1.5.7+dfsg-1+deb13u1` or newer to fix `CVE-2026-124851`, plus `libssl3t64` and
 `openssl-provider-legacy` version `3.5.10-1~deb13u1` or newer to fix
-`CVE-2026-107494` and `CVE-2026-124709`; the build fails if any available
-package is too old. APT verifies packages through Debian's signed repositories.
+`CVE-2026-107494` and `CVE-2026-124709`. It requires `libc6` and `libc-bin`
+version `2.41-12+deb13u6` or newer to fix `CVE-2026-136270`. The build fails if
+any available package is too old. APT verifies packages through Debian's signed
+repositories.
 Package resolution depends on the current repository contents, so the image
 digest alone does not fully determine the build. Remove the script and its
 toolchain invocation when the pinned upstream Node image includes these fixes.

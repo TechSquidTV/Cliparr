@@ -12,8 +12,8 @@ ENV PATH=$PNPM_HOME:$PATH
 ENV npm_config_store_dir=/pnpm/store
 WORKDIR /workspace
 COPY package.json /tmp/cliparr-package.json
-RUN --mount=type=bind,source=docker/upgrade-zlib.sh,target=/tmp/upgrade-zlib.sh \
-  sh /tmp/upgrade-zlib.sh \
+RUN --mount=type=bind,source=docker/upgrade-toolchain-packages.sh,target=/tmp/upgrade-toolchain-packages.sh \
+  sh /tmp/upgrade-toolchain-packages.sh \
   && npm install --global "$(node -p 'require("/tmp/cliparr-package.json").packageManager')" \
   && rm /tmp/cliparr-package.json \
   && npm uninstall --global npm
