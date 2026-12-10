@@ -5,13 +5,17 @@ const cachePrefix = "cliparr-try-";
 const cacheName = `${cachePrefix}${CACHE_VERSION}`;
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(cacheName)
-      .then((cache) =>
-        cache.addAll(
+    (async () => {
+      const cache = await caches.open(cacheName);
+      try {
+        await cache.addAll(
           ASSET_URLS.map((url) => new Request(url, { cache: "reload" })),
-        ),
-      ),
+        );
+      } catch (error) {
+        await caches.delete(cacheName);
+        throw error;
+      }
+    })(),
   );
 });
 self.addEventListener("activate", (event) => {

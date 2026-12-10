@@ -11,6 +11,7 @@ import {
 import type { EditorSession } from "@/components/editor/editorMedia";
 import { EDITOR_MAX_ZOOM_SCALE } from "@/components/editor/editorTimelineZoom";
 import { buildInitialClipRange } from "@/components/editor/initialClipRange";
+import { createLocalId } from "@/lib/createLocalId";
 import { normalizeSubtitleCueText } from "@/lib/subtitles/normalizeSubtitleCueText";
 import type { SubtitleCue } from "@/lib/subtitles/types";
 
@@ -183,7 +184,7 @@ export function getSubtitleCreationRange(
 export function createSubtitleClip(
   cue: Pick<SubtitleCue, "startTime" | "endTime" | "text">,
   duration: number,
-  id: string = crypto.randomUUID(),
+  id: string = createLocalId(),
 ): Clip | null {
   const startTime = Math.max(0, cue.startTime);
   const endTime = Math.min(duration, cue.endTime);
@@ -218,7 +219,7 @@ function createSubtitleTrack(
 ): Track<EditorTimelineTrackKind> {
   const ids = new Set<string>();
   const clips = cues.flatMap<Clip>((cue) => {
-    const id = cue.id && !ids.has(cue.id) ? cue.id : crypto.randomUUID();
+    const id = cue.id && !ids.has(cue.id) ? cue.id : createLocalId();
     ids.add(id);
     const clip = createSubtitleClip(cue, duration, id);
     return clip ? [clip] : [];

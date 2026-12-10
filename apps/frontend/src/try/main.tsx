@@ -66,53 +66,63 @@ function FileLanding() {
   const [opening, setOpening] = useState(false);
   const [updateMessage, setUpdateMessage] = useState("");
   useEffect(() => {
-    let mounted = true;
-    const cleanups: (() => void)[] = [];
+    if (!import.meta.env.PROD) {
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
     void offlineRegistration.then((registration) => {
-      if (!mounted || !registration) {
+      if (signal.aborted) {
         return;
       }
-      function refresh() {
-        setUpdateMessage(
-          registration?.waiting
-            ? "Update available. Close all editor tabs and reopen to update."
-            : "",
-        );
+      if (!registration) {
+        setUpdateMessage("Offline editing is unavailable in this browser.");
+        return;
       }
-      function watchInstall() {
-        const worker = registration?.installing;
-        if (!worker) {
-          return;
+      const refresh = () => {
+        if (registration.waiting && registration.active) {
+          setUpdateMessage(
+            "Update available. Close all editor tabs and reopen to update.",
+          );
+        } else if (registration.active?.state === "activated") {
+          setUpdateMessage("Ready to edit offline.");
+        } else if (
+          registration.installing ||
+          registration.waiting ||
+          registration.active
+        ) {
+          setUpdateMessage("Downloading the editor for offline use…");
+        } else {
+          setUpdateMessage(
+            "Offline download unavailable. Reopen the editor online to try again.",
+          );
         }
-        function changed() {
-          refresh();
-          if (worker?.state === "redundant") {
-            setUpdateMessage(
-              "Could not download the update. Reopen the editor online to try again.",
-            );
-          }
-        }
-        worker.addEventListener("statechange", changed);
-        cleanups.push(() => worker.removeEventListener("statechange", changed));
-      }
-      registration.addEventListener("updatefound", watchInstall);
-      navigator.serviceWorker.addEventListener("controllerchange", refresh);
-      cleanups.push(() => {
-        registration.removeEventListener("updatefound", watchInstall);
-        navigator.serviceWorker.removeEventListener(
-          "controllerchange",
-          refresh,
+      };
+      const watchInstall = () => {
+        const worker = registration.installing;
+        worker?.addEventListener(
+          "statechange",
+          () => {
+            if (worker.state === "redundant") {
+              setUpdateMessage(
+                "Could not download the update. Reopen the editor online to try again.",
+              );
+            } else {
+              refresh();
+            }
+          },
+          { signal },
         );
+        refresh();
+      };
+      registration.addEventListener("updatefound", watchInstall, { signal });
+      navigator.serviceWorker.addEventListener("controllerchange", refresh, {
+        signal,
       });
+      registration.active?.addEventListener("statechange", refresh, { signal });
       watchInstall();
-      refresh();
     });
-    return () => {
-      mounted = false;
-      for (const cleanup of cleanups) {
-        cleanup();
-      }
-    };
+    return () => controller.abort();
   }, []);
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -173,7 +183,7 @@ function FileLanding() {
         <p className="mt-4 text-center text-sm text-muted-foreground">
           Have a Plex or Jellyfin server?{" "}
           <a
-            href="/docs/getting-started/"
+            href={siteNavigation.getStarted.href}
             className="text-foreground underline underline-offset-4 hover:text-primary"
           >
             Connect your library with self-hosted Cliparr{" "}

@@ -31,10 +31,10 @@ import {
   type SubtitleImportSource,
   useSubtitleCues,
 } from "@/components/editor/useSubtitleCues";
+import { createLocalId } from "@/lib/createLocalId";
 import { normalizeSubtitleCueText } from "@/lib/subtitles/normalizeSubtitleCueText";
 import {
   selectPreferredSubtitleTrack,
-  subtitleTrackKey,
   subtitleTrackUnavailableMessage,
 } from "@/lib/subtitles/selectPreferredSubtitleTrack";
 import {
@@ -131,7 +131,6 @@ export function useEditorSubtitles({
     source: importSource,
     providerId: session.source.providerId,
   });
-  const { resetSubtitleCues } = loaded;
   const subtitleLoading = importSource !== null;
   const [subtitleLoadingSlow, setSubtitleLoadingSlow] = useState(false);
   useEffect(() => {
@@ -167,43 +166,29 @@ export function useEditorSubtitles({
   }, [duration, mediaReady, session.selectedSubtitleTrack, subtitleTracks]);
 
   useEffect(() => {
-    if (!importSource || !mediaReady) {
+    if (!loaded || !mediaReady) {
       return;
     }
-    if (loaded.subtitleError) {
-      setSubtitleError(loaded.subtitleError);
-      setImportSource(null);
-      resetSubtitleCues();
-      setInitialized(true);
-    } else if (loaded.loadedSource === importSource) {
+    if ("error" in loaded) {
+      setSubtitleError(loaded.error);
+    } else {
       // One import namespace preserves uniqueness across restored drafts; cue
       // identities within the batch need only a cheap index.
-      const importId = crypto.randomUUID();
+      const importId = createLocalId();
       runAction(() => {
         synchronizeEditorTimelineSubtitles(engine, {
           // Provider identifiers are not editor identities.
-          cues: loaded.subtitleCues.map((cue, index) => ({
+          cues: loaded.cues.map((cue, index) => ({
             ...cue,
             id: `${importId}:${index}`,
           })),
         });
       });
       selectClip(null);
-      setImportSource(null);
-      resetSubtitleCues();
-      setInitialized(true);
     }
-  }, [
-    loaded.loadedSource,
-    loaded.subtitleCues,
-    loaded.subtitleError,
-    engine,
-    importSource,
-    mediaReady,
-    resetSubtitleCues,
-    runAction,
-    selectClip,
-  ]);
+    setImportSource(null);
+    setInitialized(true);
+  }, [engine, loaded, mediaReady, runAction, selectClip]);
 
   const commitText = useCallback(() => {
     if (textComposing.current) {
@@ -299,34 +284,23 @@ export function useEditorSubtitles({
 
   function cancelImport() {
     setImportSource(null);
-    resetSubtitleCues();
     setInitialized(true);
   }
   function beginImport(source: SubtitleImportSource) {
     commitText();
-    resetSubtitleCues();
     setSubtitleError(null);
     setPendingImport(null);
     setImportSource(source);
   }
-  function requestImport(source: string | File) {
+  function requestImport(source: SubtitleImportSource) {
     if (!canEditSubtitles) {
-      return;
-    }
-    const track =
-      typeof source === "string"
-        ? subtitleTracks.find(
-            (candidate) => subtitleTrackKey(candidate) === source,
-          )
-        : source;
-    if (!track) {
       return;
     }
     if (subtitleCues.length > 0) {
       commitText();
-      setPendingImport(track);
+      setPendingImport(source);
     } else {
-      beginImport(track);
+      beginImport(source);
     }
   }
   function addSubtitle() {

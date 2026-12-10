@@ -10,7 +10,7 @@ import {
   SUBTITLE_IMPORT_TIMEOUT_MS,
   subtitleTrackSupportsBurnIn,
 } from "@cliparr/shared/providers";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { readResponseErrorDetails } from "@/api/responseError";
 import { parseSubtitleTextAsync } from "@/lib/subtitles/parseSubtitleTextAsync";
@@ -98,21 +98,15 @@ export function useSubtitleCues({
   source,
   providerId,
 }: UseSubtitleCuesOptions) {
-  const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>([]);
-  const [subtitleError, setSubtitleError] = useState<string | null>(null);
-  const [loadedSource, setLoadedSource] = useState<SubtitleImportSource | null>(
-    null,
-  );
-
-  const resetSubtitleCues = useCallback(() => {
-    setSubtitleCues([]);
-    setSubtitleError(null);
-    setLoadedSource(null);
-  }, []);
+  const [result, setResult] = useState<
+    | { source: SubtitleImportSource; cues: SubtitleCue[] }
+    | { source: SubtitleImportSource; error: string }
+    | null
+  >(null);
 
   useEffect(() => {
+    setResult(null);
     if (!source) {
-      resetSubtitleCues();
       return;
     }
     let cancelled = false;
@@ -130,9 +124,6 @@ export function useSubtitleCues({
               "subtitle.source": "provider",
               ...subtitleTrackLogFields(input, providerId),
             };
-      setSubtitleCues([]);
-      setLoadedSource(null);
-      setSubtitleError(null);
       try {
         const result = await readSubtitleSource(
           input,
@@ -153,8 +144,7 @@ export function useSubtitleCues({
             "error.name": "SubtitleDownloadFailure",
             "error.message": result.message,
           });
-          setSubtitleCues([]);
-          setSubtitleError(result.message);
+          setResult({ source: input, error: result.message });
           return;
         }
 
@@ -166,14 +156,15 @@ export function useSubtitleCues({
         if (cancelled) {
           return;
         }
-        setSubtitleCues(parsedSubtitleCues);
-        setLoadedSource(input);
-        const sourceLabel = input instanceof File ? "file" : "track";
-        setSubtitleError(
-          parsedSubtitleCues.length === 0
-            ? `No subtitles found in this ${sourceLabel}.`
-            : null,
-        );
+        if (parsedSubtitleCues.length === 0) {
+          const label = input instanceof File ? "file" : "track";
+          setResult({
+            source: input,
+            error: `No subtitles found in this ${label}.`,
+          });
+          return;
+        }
+        setResult({ source: input, cues: parsedSubtitleCues });
         logger.info("Subtitle cues loaded.", {
           ...logEventFields("editor.subtitle.load", "success"),
           ...logDurationFields(startedAt),
@@ -183,9 +174,10 @@ export function useSubtitleCues({
       } catch (error) {
         if (cancelled || abortController.signal.aborted) {
           if (!cancelled) {
-            setSubtitleCues([]);
-            setLoadedSource(null);
-            setSubtitleError("Subtitles timed out. Try again.");
+            setResult({
+              source: input,
+              error: "Subtitles timed out. Try again.",
+            });
             logger.warn("Subtitle cue load timed out.", {
               ...logEventFields("editor.subtitle.load", "failure"),
               ...logDurationFields(startedAt),
@@ -204,11 +196,13 @@ export function useSubtitleCues({
           ...fields,
           "subtitle.timeout": false,
         });
-        setSubtitleCues([]);
-        setLoadedSource(null);
-        setSubtitleError(
-          error instanceof Error ? error.message : "Could not load subtitles.",
-        );
+        setResult({
+          source: input,
+          error:
+            error instanceof Error
+              ? error.message
+              : "Could not load subtitles.",
+        });
       }
     }
 
@@ -219,12 +213,7 @@ export function useSubtitleCues({
       globalThis.clearTimeout(timeout);
       abortController.abort();
     };
-  }, [providerId, resetSubtitleCues, source]);
+  }, [providerId, source]);
 
-  return {
-    subtitleCues,
-    subtitleError,
-    loadedSource,
-    resetSubtitleCues,
-  };
+  return result?.source === source ? result : null;
 }
