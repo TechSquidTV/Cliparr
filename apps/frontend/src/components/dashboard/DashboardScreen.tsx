@@ -50,7 +50,7 @@ interface Properties {
   onSelectSession: (session: CurrentlyPlayingItem) => void;
   onOpenLocalVideo: () => void;
   onOpenSources: () => void;
-  onDisconnect: () => Promise<void> | void;
+  onSignOut: () => Promise<void> | void;
 }
 
 function WarningBanner({
@@ -94,7 +94,7 @@ export default function DashboardScreen({
   onSelectSession,
   onOpenLocalVideo,
   onOpenSources,
-  onDisconnect,
+  onSignOut,
 }: Properties) {
   const {
     viewers,
@@ -110,6 +110,17 @@ export default function DashboardScreen({
     connection === "reconnecting"
       ? "Reconnecting live updates. Sessions may be out of date."
       : "";
+  const [signOutError, setSignOutError] = useState("");
+  async function signOut() {
+    setSignOutError("");
+    try {
+      await onSignOut();
+    } catch {
+      setSignOutError(
+        "Could not sign out. Check your connection and try again.",
+      );
+    }
+  }
   const [versionInfo, setVersionInfo] = useState<CliparrVersionInfo | null>(
     null,
   );
@@ -268,7 +279,7 @@ export default function DashboardScreen({
             <DashboardMobileMenu
               appVersion={versionLabel}
               latestRelease={latestUpdateRelease}
-              onDisconnect={onDisconnect}
+              onSignOut={signOut}
             />
           </div>
           <div
@@ -337,17 +348,17 @@ export default function DashboardScreen({
                 <GithubIcon className="h-5 w-5" />
               </a>
             </ControlTooltip>
-            <ControlTooltip label="Disconnect">
+            <ControlTooltip label="Sign out of this browser">
               <motion.button
                 type="button"
-                onClick={onDisconnect}
+                onClick={() => void signOut()}
                 className={cn(
                   "control-focus flex items-center gap-2 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
                   showViewerFilterControl
                     ? "h-9 w-9 justify-center p-2"
                     : "px-4 py-2",
                 )}
-                aria-label="Disconnect"
+                aria-label="Sign out of this browser"
                 whileHover={
                   showViewerFilterControl && !reduceDashboardMotion
                     ? { y: -1 }
@@ -361,7 +372,7 @@ export default function DashboardScreen({
                 transition={dashboardTransition}
               >
                 <LogOut className="w-4 h-4" />
-                {!showViewerFilterControl && "Disconnect"}
+                {!showViewerFilterControl && "Sign out"}
               </motion.button>
             </ControlTooltip>
           </div>
@@ -374,6 +385,11 @@ export default function DashboardScreen({
             <h2 className="text-xl font-semibold">Currently Playing</h2>
           </div>
 
+          {signOutError && (
+            <div role="alert" className={destructiveAlertClasses}>
+              {signOutError}
+            </div>
+          )}
           {error && (
             <div role="alert" className={destructiveAlertClasses}>
               {error}

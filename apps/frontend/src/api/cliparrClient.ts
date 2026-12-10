@@ -208,7 +208,11 @@ export const cliparrClient = {
     return sessionRequest;
   },
 
-  async disconnect() {
+  async signOut() {
+    await request<void>("/api/session/browser", { method: "DELETE" });
+  },
+
+  async disconnectProviderAccount() {
     await request<void>("/api/session", { method: "DELETE" });
   },
 

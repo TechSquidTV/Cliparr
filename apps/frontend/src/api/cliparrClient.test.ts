@@ -33,8 +33,19 @@ void test("handles 204 responses without trying to parse JSON", async () => {
       return new Response(null, { status: 204 });
     },
     async () => {
-      await cliparrClient.disconnect();
+      await cliparrClient.disconnectProviderAccount();
     },
+  );
+});
+
+void test("signs out through the browser-only endpoint", async () => {
+  await withMockedFetch(
+    async (input, init) => {
+      assert.equal(input, "/api/session/browser");
+      assert.equal(init?.method, "DELETE");
+      return new Response(null, { status: 204 });
+    },
+    () => cliparrClient.signOut(),
   );
 });
 

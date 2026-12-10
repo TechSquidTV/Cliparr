@@ -387,11 +387,17 @@ export function synchronizeEditorTimelineSubtitles(
   engine: TimelineEngine,
   options: {
     cues: readonly SubtitleCue[];
+    requireUsableCue?: boolean;
   },
 ) {
   const duration = toSeconds(engine.getState().duration ?? fromSeconds(0));
+  const track = createSubtitleTrack(options.cues, duration);
+  if (options.requireUsableCue && track.clips.length === 0) {
+    return false;
+  }
   engine.removeTrack(EDITOR_SUBTITLE_TRACK_ID);
-  engine.addTrack(createSubtitleTrack(options.cues, duration));
+  engine.addTrack(track);
+  return true;
 }
 
 export function subtitleCuesFromTimeline(

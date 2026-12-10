@@ -1,6 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
+import { cliparrClient } from "#/api/cliparrClient";
+import { useAuth } from "#/auth";
 import { SourceCard } from "#/components/sources/SourceCard";
 import { SourcesDialogFilters } from "#/components/sources/SourcesDialogFilters";
 import { SourcesDialogHeader } from "#/components/sources/SourcesDialogHeader";
@@ -11,6 +13,7 @@ import {
 } from "#/components/sources/SourcesFeedback";
 import { useSourcesState } from "#/components/sources/useSourcesState";
 import { ConfirmationDialog } from "#/components/ui/confirmation-dialog";
+import { buttonClassName } from "#/components/ui/control-styles";
 import { DialogWindow } from "#/components/ui/dialog";
 import { motionTransitionFor } from "#/lib/motion";
 
@@ -41,6 +44,25 @@ export default function SourcesDialog({
   onClose,
   onSourcesChanged,
 }: Properties) {
+  const { providerSession, setProviderSession } = useAuth();
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState("");
+  async function disconnectAccount() {
+    setConfirmDisconnect(false);
+    setDisconnecting(true);
+    setDisconnectError("");
+    try {
+      await cliparrClient.disconnectProviderAccount();
+      setProviderSession(null);
+    } catch {
+      setDisconnectError(
+        "Could not disconnect the account. Check your connection and try again.",
+      );
+    } finally {
+      setDisconnecting(false);
+    }
+  }
   const searchInputReference = useRef<HTMLInputElement | null>(null);
   const reduceMotion = useReducedMotion();
   const {
@@ -223,6 +245,14 @@ export default function SourcesDialog({
         onCancel={cancelSourceRemoval}
         onConfirm={() => void confirmSourceRemoval()}
       />
+      <ConfirmationDialog
+        open={isOpen && confirmDisconnect}
+        title="Disconnect provider account?"
+        description="This removes the signed-in provider account and all of its saved sources from this Cliparr instance. Every browser using that account will be signed out."
+        confirmLabel="Disconnect account"
+        onCancel={() => setConfirmDisconnect(false)}
+        onConfirm={() => void disconnectAccount()}
+      />
       <SourcesDialogHeader
         counts={counts}
         forceAddSourceOpen={forceAddSourceOpen}
@@ -251,7 +281,10 @@ export default function SourcesDialog({
 
       <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
         <div className="space-y-3">
-          <SourcesDialogAlerts error={error} feedback={feedback} />
+          <SourcesDialogAlerts
+            error={disconnectError || error}
+            feedback={feedback}
+          />
 
           <AnimatePresence mode="popLayout" initial={false}>
             {showConnectPanel && (
@@ -275,6 +308,16 @@ export default function SourcesDialog({
           <AnimatePresence mode="popLayout" initial={false}>
             {renderSourcesContent()}
           </AnimatePresence>
+          {providerSession && (
+            <button
+              type="button"
+              disabled={disconnecting || hasBusyActions}
+              onClick={() => setConfirmDisconnect(true)}
+              className={buttonClassName({ tone: "secondary" })}
+            >
+              Disconnect current provider account
+            </button>
+          )}
         </div>
       </div>
     </DialogWindow>

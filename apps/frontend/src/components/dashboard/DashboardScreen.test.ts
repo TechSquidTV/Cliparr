@@ -135,7 +135,7 @@ void test("renders dashboard mobile menu trigger", () => {
     createElement(DashboardMobileMenu, {
       appVersion: "1.2.3",
       latestRelease: null,
-      onDisconnect: () => {},
+      onSignOut: () => {},
     }),
   );
 
@@ -197,7 +197,7 @@ void test("reserves dashboard playback card space before sessions load", () => {
         onSelectSession: () => {},
         onOpenLocalVideo: () => {},
         onOpenSources: () => {},
-        onDisconnect: () => {},
+        onSignOut: () => {},
       }),
     ),
   );
@@ -222,7 +222,7 @@ void test("reserves dashboard version badge space before health loads", () => {
         onSelectSession: () => {},
         onOpenLocalVideo: () => {},
         onOpenSources: () => {},
-        onDisconnect: () => {},
+        onSignOut: () => {},
       }),
     ),
   );
