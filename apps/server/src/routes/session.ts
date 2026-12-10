@@ -3,7 +3,7 @@ import {
   logDurationFields,
   logEventFields,
 } from "@cliparr/shared/logging";
-import { Router } from "express";
+import { type Response, Router } from "express";
 
 import { deleteProviderAccount } from "@/db/providerAccountsRepository";
 import {
@@ -126,6 +126,25 @@ sessionRouter.get(
   }),
 );
 
+function clearBrowserCookies(res: Response, secure: boolean) {
+  const options = getSessionCookieClearOptions(secure);
+  res.clearCookie(CREDENTIAL_COOKIE_NAMES.session, options);
+  res.clearCookie(CREDENTIAL_COOKIE_NAMES.rememberedSession, options);
+}
+
+sessionRouter.delete("/browser", (request, res) => {
+  setNoStore(res);
+  revokeRememberedProviderSession(
+    readCookie(
+      request.header("cookie"),
+      CREDENTIAL_COOKIE_NAMES.rememberedSession,
+    ),
+  );
+  deleteProviderSession(getRequestSessionId(request));
+  clearBrowserCookies(res, request.secure);
+  res.status(204).end();
+});
+
 sessionRouter.delete("/", (request, res) => {
   setNoStore(res);
   const startedAt = Date.now();
@@ -149,14 +168,7 @@ sessionRouter.delete("/", (request, res) => {
   const deletedProviderAccount = providerAccountId
     ? deleteProviderAccount(providerAccountId)
     : false;
-  res.clearCookie(
-    CREDENTIAL_COOKIE_NAMES.session,
-    getSessionCookieClearOptions(request.secure),
-  );
-  res.clearCookie(
-    CREDENTIAL_COOKIE_NAMES.rememberedSession,
-    getSessionCookieClearOptions(request.secure),
-  );
+  clearBrowserCookies(res, request.secure);
   res.status(204).end();
 
   logger.info("Provider account disconnected.", {

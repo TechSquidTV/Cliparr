@@ -114,6 +114,11 @@ export async function checkLocalEditor(browser, url, fixture) {
     await assertCue("SRT caption", 0.3, 0.7);
 
     for (const [name, data, message] of [
+      [
+        "outside.srt",
+        "1\n00:10:00,000 --> 00:10:01,000\nOutside",
+        "No captions overlap this video.",
+      ],
       ["unsupported.txt", "bad", "Choose an SRT or WebVTT subtitle file."],
       [
         "encoding.srt",

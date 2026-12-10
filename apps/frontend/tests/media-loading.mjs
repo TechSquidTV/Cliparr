@@ -210,6 +210,55 @@ try {
   }
   await generation.close();
 
+  const signedIn = await openPage(
+    app,
+    false,
+    "local file after browser sign-out",
+  );
+  let hasSession = true;
+  let failSignOut = true;
+  await page.route("**/api/session", (route) =>
+    route.fulfill({
+      json: {
+        session: hasSession
+          ? {
+              id: "browser-session",
+              providerId: "plex",
+              expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            }
+          : null,
+      },
+    }),
+  );
+  await page.route("**/api/session/browser", async (route) => {
+    assert.equal(route.request().method(), "DELETE");
+    if (failSignOut) {
+      await route.fulfill({
+        status: 503,
+        json: { error: { message: "Temporarily unavailable" } },
+      });
+    } else {
+      hasSession = false;
+      await route.fulfill({ status: 204 });
+    }
+  });
+  await page.goto(new URL("/dashboard", app.url).href);
+  const signOut = page.getByRole("button", {
+    name: "Sign out of this browser",
+  });
+  await signOut.click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Could not sign out" })
+    .waitFor();
+  failSignOut = false;
+  await signOut.click();
+  await page.waitForURL("**/providers/connect");
+  assert.equal(hasSession, false);
+  await openVideo(app, "aac.mp4");
+  await signedIn.context.close();
+  process.stdout.write("PASS local file editing after browser sign-out\n");
+
   scenario = "offline local editor and subtitle export";
   const tryDistribution = path.join(temporary, "try");
   await build({

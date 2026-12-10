@@ -385,6 +385,30 @@ void describe("editor timeline engine", () => {
     assert.deepEqual(subtitleCuesFromTimeline(engine.getState().tracks), cues);
   });
 
+  void it("preserves captions when an import misses the video and trims a partially overlapping cue", () => {
+    const engine = createEditorTimelineEngine(createSession({ duration: 20 }));
+    const cue = {
+      id: "original",
+      startTime: 1,
+      endTime: 2,
+      text: "Original",
+      lines: ["Original"],
+    };
+    synchronizeEditorTimelineSubtitles(engine, { cues: [cue] });
+    const outside = { ...cue, id: "later", startTime: 30, endTime: 32 };
+    const importCue = (startTime: number) =>
+      synchronizeEditorTimelineSubtitles(engine, {
+        cues: [{ ...outside, startTime }],
+        requireUsableCue: true,
+      });
+    assert.equal(importCue(30), false);
+    assert.deepEqual(subtitleCuesFromTimeline(engine.getState().tracks), [cue]);
+    assert.equal(importCue(18), true);
+    assert.deepEqual(subtitleCuesFromTimeline(engine.getState().tracks), [
+      { ...outside, startTime: 18, endTime: 20 },
+    ]);
+  });
+
   void it("keeps customized subtitle text and overlapping cues in engine state", () => {
     const engine = createEditorTimelineEngine(createSession());
     synchronizeEditorTimelineSubtitles(engine, {

@@ -6,7 +6,6 @@ import { routeTree } from "@/routeTree.gen";
 export interface RouterAuthContext {
   providerSession: ProviderSession | null;
   setProviderSession: (session: ProviderSession | null) => void;
-  disconnect: () => Promise<void>;
 }
 
 export interface RouterContext {

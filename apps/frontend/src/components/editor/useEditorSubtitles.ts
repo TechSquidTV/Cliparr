@@ -176,15 +176,20 @@ export function useEditorSubtitles({
       // identities within the batch need only a cheap index.
       const importId = createLocalId();
       runAction(() => {
-        synchronizeEditorTimelineSubtitles(engine, {
+        const imported = synchronizeEditorTimelineSubtitles(engine, {
+          requireUsableCue: true,
           // Provider identifiers are not editor identities.
           cues: loaded.cues.map((cue, index) => ({
             ...cue,
             id: `${importId}:${index}`,
           })),
         });
+        if (imported) {
+          selectClip(null);
+        } else {
+          setSubtitleError("No captions overlap this video.");
+        }
       });
-      selectClip(null);
     }
     setImportSource(null);
     setInitialized(true);
