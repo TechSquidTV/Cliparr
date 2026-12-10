@@ -65,7 +65,7 @@ services:
 
   plex:
     profiles: [plex]
-    image: plexinc/pms-docker:1.43.5.11079-b3b13e506@sha256:6d778d41daae68f89115aa87a44ae14a96b23e71a2093da173b5a9aac4091336
+    image: plexinc/pms-docker:1.43.6.11212-fa660d0cd@sha256:78be67b5a53da4ca21c9c78614486b9e54a39715f2c4eb558b451c7ff49e02ff
     depends_on:
       media-seed:
         condition: service_completed_successfully
