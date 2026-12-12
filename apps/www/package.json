@@ -41,7 +41,7 @@
     "@types/node": "catalog:",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "hast-util-select": "^6.0.4",
+    "hast-util-select": "^7.0.0",
     "prettier": "^3.9.9",
     "rehype-parse": "^9.0.1",
     "rehype-remark": "^10.0.1",
