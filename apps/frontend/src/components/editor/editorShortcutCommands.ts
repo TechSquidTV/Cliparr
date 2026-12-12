@@ -3,6 +3,7 @@ export const EDITOR_SMALL_SEEK_SECONDS = 5;
 export const DEFAULT_EDITOR_FRAME_STEP_SECONDS = 1 / 30;
 
 export type EditorShortcutCommand =
+  | "find-subtitles"
   | "delete-subtitle"
   | "undo"
   | "redo"
@@ -40,6 +41,9 @@ export function resolveEditorShortcutCommand({
   pressedCodes,
 }: EditorShortcutEvent): EditorShortcutCommand | null {
   if (!altKey && (ctrlKey || metaKey) && !repeat) {
+    if (code === "KeyF" && !shiftKey) {
+      return "find-subtitles";
+    }
     if (code === "KeyZ") {
       return shiftKey ? "redo" : "undo";
     }

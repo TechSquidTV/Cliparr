@@ -165,7 +165,170 @@ async function checkFinalFrame({ browser, url }) {
   );
 }
 
+async function checkSubtitleSearch({ browser, url }) {
+  for (const mobile of [false, true]) {
+    const page = await browser.newPage({
+      viewport: { width: mobile ? 390 : 1280, height: 844 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      reducedMotion: "reduce",
+    });
+    try {
+      await page.route("**/delayed-crop-subtitles.vtt", (route) =>
+        route.fulfill({
+          contentType: "text/vtt",
+          body: `WEBVTT
+
+00:00.000 --> 00:00.500
+First line
+
+00:01.000 --> 00:01.500
+Second line
+
+00:02.000 --> 00:02.500
+Last line,
+
+00:03.000 --> 00:03.500
+end scene.
+`,
+        }),
+      );
+      await page.goto(`${url}?fixture=delayed-subtitles`);
+      const trigger = page.getByRole("button", { name: "Find in subtitles" });
+      const input = page.getByRole("combobox", { name: "Find in subtitles" });
+      const time = (seconds) =>
+        page.getByRole("button", {
+          name: `Edit preview time: 0:0${seconds}.00 of 0:04.00`,
+        });
+      await trigger.waitFor();
+      await time(0).waitFor();
+      if (mobile) {
+        await trigger.click();
+      } else {
+        const output = page.getByRole("switch", { name: "Show subtitles" });
+        if (await output.isChecked()) {
+          await output.click();
+        }
+        await page.keyboard.press("Control+f");
+      }
+      await input.and(page.locator(":focus")).waitFor();
+      await page.keyboard.type("line");
+      await page.getByText("3 matches").waitFor();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await time(1).waitFor();
+      const workspace = page.locator(".editor-session:focus");
+      await workspace.waitFor();
+      await page.keyboard.press("o");
+      await trigger.click();
+      assert.equal(await input.inputValue(), "line");
+      await page
+        .getByRole("option", { selected: true, name: /Second line/ })
+        .waitFor();
+      await input.fill("missing");
+      await page.getByText("No matches", { exact: true }).waitFor();
+      await input.fill("LINE END");
+      await page.getByRole("option", { name: /Last line, end scene/ }).click();
+      await time(2).waitFor();
+      await trigger.click();
+      await page.keyboard.press("Escape");
+      await input.waitFor({ state: "hidden" });
+      await time(2).waitFor();
+      const checkRange = async (start, end) => {
+        for (const [label, value] of [
+          ["In", start],
+          ["Out", end],
+        ]) {
+          if (mobile) {
+            await page
+              .getByText(`${label} ${value}`, { exact: true })
+              .waitFor();
+          } else {
+            assert.equal(
+              await page
+                .getByLabel(`Edit ${label} time`, { exact: true })
+                .inputValue(),
+              `${value}.00`,
+            );
+          }
+        }
+      };
+      const jump = async (phrase) => {
+        await trigger.click();
+        if (phrase) {
+          await input.fill(phrase);
+        }
+        await input.press("Enter");
+        await workspace.waitFor();
+      };
+      const preview = async (expectedTime) => {
+        await page.keyboard.press("Space");
+        await page.getByRole("button", { name: "Pause preview" }).waitFor();
+        await page.getByRole("button", { name: expectedTime }).waitFor();
+        await page.keyboard.press("Space");
+      };
+      await checkRange("0:00", "0:01");
+      await jump();
+      await preview(/preview time: 0:0[23]\./);
+      await jump();
+      await page.keyboard.press("i");
+      await checkRange("0:02", "0:03");
+      // An explicit jump to Out should preview the line instead of replaying In.
+      await jump("end scene");
+      await preview(/preview time: 0:03\./);
+      await jump("second line");
+      await page.keyboard.press("o");
+      await checkRange("0:00", "0:01");
+    } finally {
+      await page.close();
+    }
+  }
+  process.stdout.write("Passed desktop and mobile subtitle search\n");
+}
+
+async function checkLongSubtitleSearch({ browser, url }) {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  try {
+    const stamp = (seconds) =>
+      new Date(seconds * 1000).toISOString().slice(11, 23);
+    const lines = Array.from(
+      { length: 2000 },
+      (_, index) =>
+        `${stamp(index * 4)} --> ${stamp(index * 4 + 2)}\nDialogue ${index + 1}\n\n`,
+    ).join("");
+    await page.route("**/delayed-crop-subtitles.vtt", (route) =>
+      route.fulfill({
+        contentType: "text/vtt",
+        body: `WEBVTT\n\n${lines}`,
+      }),
+    );
+    await page.goto(`${url}?fixture=delayed-subtitles&long`);
+    await page.getByRole("button", { name: "Find in subtitles" }).click();
+    const input = page.getByRole("combobox", { name: "Find in subtitles" });
+    await input.fill("dialogue");
+    await page.getByText("2000 matches").waitFor();
+    assert.equal(await page.getByRole("option").count(), 50);
+    await input.press("ArrowUp");
+    await page
+      .getByRole("option", { name: /Dialogue 2000/, selected: true })
+      .waitFor();
+    await input.press("ArrowDown");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page
+      .getByRole("option", { name: /Dialogue 51$/, selected: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await page
+      .getByRole("option", { name: /Dialogue 1$/, selected: true })
+      .waitFor();
+  } finally {
+    await page.close();
+  }
+}
+
 export async function checkEditorReviewRegressions({ browser, url }) {
+  await checkSubtitleSearch({ browser, url });
+  await checkLongSubtitleSearch({ browser, url });
   await checkFinalFrame({ browser, url });
   await checkPausedSubtitlePreview({ browser, url });
   const page = await browser.newPage({

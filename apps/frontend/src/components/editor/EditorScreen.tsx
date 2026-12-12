@@ -59,6 +59,10 @@ import {
 } from "@/components/editor/EditorSubtitlePanel";
 import { EditorSubtitlePreview } from "@/components/editor/EditorSubtitlePreview";
 import {
+  EditorSubtitleSearch,
+  useSubtitleSearch,
+} from "@/components/editor/EditorSubtitleSearch";
+import {
   completeEditorTimecode,
   EditorTimecodeProvider,
   useEditorTimecodeEdit,
@@ -269,7 +273,8 @@ function EditorScreenContent({
     window.addEventListener("resize", finishCropGesture);
     return () => window.removeEventListener("resize", finishCropGesture);
   }, [finishCropGesture]);
-  const connectWorkspace = useEditorInputViewport(finishCropGesture);
+  const { root: workspace, connectRoot: connectWorkspace } =
+    useEditorInputViewport(finishCropGesture);
   const editorHistory = {
     ...editHistory,
     undo: () => {
@@ -529,6 +534,19 @@ function EditorScreenContent({
     max: EDITOR_MAX_ZOOM_SCALE,
   });
   const hasDuration = timelineMedia.metadataReady && duration > 0;
+  const centerTimeline = useCallback(
+    (timeSeconds: number) => {
+      setScrollLeft(
+        timelineScrollLeftForCenteredTime({
+          maxScrollLeft,
+          timeSeconds,
+          viewportWidth,
+          zoomScale,
+        }),
+      );
+    },
+    [maxScrollLeft, setScrollLeft, viewportWidth, zoomScale],
+  );
   const hasCenteredTimeline = useRef(false);
   useEffect(() => {
     if (
@@ -540,23 +558,8 @@ function EditorScreenContent({
       return;
     }
     hasCenteredTimeline.current = true;
-    setScrollLeft(
-      timelineScrollLeftForCenteredTime({
-        maxScrollLeft,
-        timeSeconds: startTime,
-        viewportWidth,
-        zoomScale,
-      }),
-    );
-  }, [
-    hasDuration,
-    inPoint,
-    maxScrollLeft,
-    setScrollLeft,
-    startTime,
-    viewportWidth,
-    zoomScale,
-  ]);
+    centerTimeline(startTime);
+  }, [centerTimeline, hasDuration, inPoint, startTime, viewportWidth]);
   const previousViewport = useRef<{
     width: number;
     centerSeconds: number;
@@ -642,21 +645,47 @@ function EditorScreenContent({
     [duration, setOutPoint, startTime],
   );
   const handleMarkInShortcut = useCallback(() => {
-    if (!duration || duration <= 0) {
+    const time = getPlaybackTime();
+    if (time >= endTime && duration > 0) {
+      const start = clampClipStartTime(time, duration, duration);
+      const end = clampClipEndTime(
+        start + (endTime - startTime),
+        start,
+        duration,
+      );
+      engine.setInOutRange(fromSeconds(start), fromSeconds(end));
       return;
     }
-
-    const nextStart = clampClipStartTime(getPlaybackTime(), endTime, duration);
-    setInPoint(fromSeconds(nextStart));
-  }, [duration, endTime, getPlaybackTime, setInPoint]);
+    handleStartTimeCommit(time);
+  }, [
+    duration,
+    endTime,
+    engine,
+    getPlaybackTime,
+    handleStartTimeCommit,
+    startTime,
+  ]);
   const handleMarkOutShortcut = useCallback(() => {
-    if (!duration || duration <= 0) {
+    const time = getPlaybackTime();
+    if (time <= startTime && duration > 0) {
+      const end = clampClipEndTime(time, 0, duration);
+      const start = clampClipStartTime(
+        end - (endTime - startTime),
+        end,
+        duration,
+      );
+      engine.setInOutRange(fromSeconds(start), fromSeconds(end));
       return;
     }
-
-    const nextEnd = clampClipEndTime(getPlaybackTime(), startTime, duration);
-    setOutPoint(fromSeconds(nextEnd));
-  }, [duration, getPlaybackTime, setOutPoint, startTime]);
+    handleEndTimeCommit(time);
+  }, [
+    duration,
+    endTime,
+    engine,
+    getPlaybackTime,
+    handleEndTimeCommit,
+    startTime,
+  ]);
   const handleClearInOutPoints = useCallback(() => {
     clearInOutPoints();
   }, [clearInOutPoints]);
@@ -706,7 +735,15 @@ function EditorScreenContent({
     },
     [duration, frameStepSeconds, getPlaybackTime, pausePlayback, seekToTime],
   );
+  const search = useSubtitleSearch({
+    cues: subtitleCues,
+    hasDuration,
+    mobile: !isDesktopLayout,
+    toolOpen: propertiesPanel !== null,
+    getPlaybackTime,
+  });
   useEditorKeyboardShortcuts({
+    findSubtitles: search.open,
     deleteSubtitle: subtitles.handleDeleteSelectedSubtitle,
     undo: editorHistory.undo,
     redo: editorHistory.redo,
@@ -866,6 +903,19 @@ function EditorScreenContent({
   const renderControls = (section: EditorControlsSection = "workspace") => (
     <EditorControls
       section={section}
+      subtitleSearch={
+        search.control &&
+        section === "workspace" && (
+          <EditorSubtitleSearch
+            {...search.control}
+            workspace={workspace}
+            onJump={(timeSeconds) => {
+              seekToTime(timeSeconds, "subtitle");
+              centerTimeline(timeSeconds);
+            }}
+          />
+        )
+      }
       onTrimClick={() => changeTool("trim")}
       inspectorOpen={!isDesktopLayout && propertiesPanel !== null}
       trackNamesVisible={trackNamesVisible}
@@ -1087,6 +1137,7 @@ function EditorScreenContent({
   return (
     <div
       ref={connectWorkspace}
+      tabIndex={-1}
       className="editor-session relative flex flex-col overflow-hidden bg-editor-workspace text-foreground"
       onPointerDownCapture={guardEditorEdit}
       onClickCapture={guardEditorEdit}

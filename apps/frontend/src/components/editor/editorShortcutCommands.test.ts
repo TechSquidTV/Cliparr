@@ -139,3 +139,21 @@ void test("deletes selected subtitles without hijacking modified or repeated key
     }
   }
 });
+
+void test("finds subtitles with the platform find shortcut", () => {
+  for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+    assert.equal(
+      resolveEditorShortcutCommand({ code: "KeyF", ...modifier }),
+      "find-subtitles",
+    );
+    assert.equal(
+      resolveEditorShortcutCommand({
+        code: "KeyF",
+        ...modifier,
+        shiftKey: true,
+      }),
+      null,
+    );
+  }
+  assert.equal(resolveEditorShortcutCommand({ code: "KeyF" }), null);
+});
