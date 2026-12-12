@@ -34,6 +34,7 @@ interface EditorControlsProperties {
   variant?: EditorLayoutVariant;
   section?: EditorControlsSection;
   historyControls?: ReactNode;
+  subtitleSearch?: ReactNode;
   onTrimClick?: () => void;
   inspectorOpen?: boolean;
   trackNamesVisible?: boolean;
@@ -71,6 +72,7 @@ export const EditorControls = memo(function EditorControls({
   variant = "desktop",
   section = "workspace",
   historyControls,
+  subtitleSearch,
   onTrimClick,
   inspectorOpen = false,
   trackNamesVisible = false,
@@ -453,51 +455,54 @@ export const EditorControls = memo(function EditorControls({
                   Set out
                 </button>
               </div>
-              <Drawer>
-                <DrawerTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label="Timeline view"
-                      className={editorIconButtonClassName({
-                        variant: "ghost",
-                        className: "h-11 w-11",
-                      })}
-                    >
-                      <SlidersHorizontal className="h-4 w-4" />
-                    </button>
-                  }
-                />
-                <DrawerContent className="border-editor-border bg-editor-panel">
-                  <DrawerHeader>
-                    <DrawerTitle>Timeline view</DrawerTitle>
-                    <DrawerDescription>
-                      Adjust the timeline scale and track labels.
-                    </DrawerDescription>
-                  </DrawerHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-4 [&_button]:min-h-11 [&_button]:min-w-11">
-                    {zoomControl}
-                    <button
-                      type="button"
-                      onClick={onFitSelection}
-                      disabled={!canSetClipRange || endTime <= startTime}
-                      className={rangeActionButtonClassName}
-                    >
-                      Fit clip
-                    </button>
-                    <label className="flex min-h-11 w-full items-center gap-3 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={trackNamesVisible}
-                        onChange={(event) =>
-                          onTrackNamesVisibleChange?.(event.target.checked)
-                        }
-                      />
-                      Show track names
-                    </label>
-                  </div>
-                </DrawerContent>
-              </Drawer>
+              <div className="flex">
+                {subtitleSearch}
+                <Drawer>
+                  <DrawerTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label="Timeline view"
+                        className={editorIconButtonClassName({
+                          variant: "ghost",
+                          className: "h-11 w-11",
+                        })}
+                      >
+                        <SlidersHorizontal className="h-4 w-4" />
+                      </button>
+                    }
+                  />
+                  <DrawerContent className="border-editor-border bg-editor-panel">
+                    <DrawerHeader>
+                      <DrawerTitle>Timeline view</DrawerTitle>
+                      <DrawerDescription>
+                        Adjust the timeline scale and track labels.
+                      </DrawerDescription>
+                    </DrawerHeader>
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-4 [&_button]:min-h-11 [&_button]:min-w-11">
+                      {zoomControl}
+                      <button
+                        type="button"
+                        onClick={onFitSelection}
+                        disabled={!canSetClipRange || endTime <= startTime}
+                        className={rangeActionButtonClassName}
+                      >
+                        Fit clip
+                      </button>
+                      <label className="flex min-h-11 w-full items-center gap-3 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={trackNamesVisible}
+                          onChange={(event) =>
+                            onTrackNamesVisibleChange?.(event.target.checked)
+                          }
+                        />
+                        Show track names
+                      </label>
+                    </div>
+                  </DrawerContent>
+                </Drawer>
+              </div>
             </div>
           </>
         )}
@@ -511,6 +516,7 @@ export const EditorControls = memo(function EditorControls({
         <div className="flex items-center gap-2.5">
           {playControl}
           {previewTimeControl}
+          {subtitleSearch}
         </div>
         <div className="h-5 w-px bg-editor-border" />
         {volumeControl}
