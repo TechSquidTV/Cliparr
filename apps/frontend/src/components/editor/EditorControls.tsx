@@ -516,7 +516,6 @@ export const EditorControls = memo(function EditorControls({
         <div className="flex items-center gap-2.5">
           {playControl}
           {previewTimeControl}
-          {subtitleSearch}
         </div>
         <div className="h-5 w-px bg-editor-border" />
         {volumeControl}

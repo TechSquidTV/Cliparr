@@ -58,10 +58,7 @@ import {
   type EditorSubtitleTab,
 } from "@/components/editor/EditorSubtitlePanel";
 import { EditorSubtitlePreview } from "@/components/editor/EditorSubtitlePreview";
-import {
-  EditorSubtitleSearch,
-  useSubtitleSearch,
-} from "@/components/editor/EditorSubtitleSearch";
+import { useSubtitleSearch } from "@/components/editor/EditorSubtitleSearch";
 import {
   completeEditorTimecode,
   EditorTimecodeProvider,
@@ -194,9 +191,10 @@ function EditorScreenContent({
   const endTime = outPoint ? toSeconds(outPoint) : duration;
   const isDesktopLayout = useEditorDesktopLayout();
   const [playbackSidebarOpen, setPlaybackSidebarOpen] = useState(true);
-  const [propertiesPanel, setPropertiesPanel] = useState<EditorTool | null>(
+  const [activePanel, setActivePanel] = useState<EditorTool | "find" | null>(
     () => (isDesktopLayout ? "subtitles" : null),
   );
+  const activeTool = activePanel === "find" ? null : activePanel;
   const timecodeTool = useEditorTimecodeEdit().draft?.tool;
   const [trackNamesVisible, setTrackNamesVisible] = useState(false);
   const mobileWorkspace = useRef<HTMLDivElement>(null);
@@ -204,7 +202,7 @@ function EditorScreenContent({
   const [subtitleTab, setSubtitleTab] = useState<EditorSubtitleTab>("text");
   useLayoutEffect(() => {
     if (!isDesktopLayout && timecodeTool) {
-      setPropertiesPanel(timecodeTool);
+      setActivePanel(timecodeTool);
       if (timecodeTool === "subtitles") {
         setSubtitleTab("timing");
       }
@@ -236,7 +234,7 @@ function EditorScreenContent({
     pausePlayback: timelineMedia.pausePlayback,
     onSubtitleCreated: () => {
       setPlaybackSidebarOpen(true);
-      setPropertiesPanel("subtitles");
+      setActivePanel("subtitles");
       setSubtitleTab("text");
     },
   });
@@ -410,7 +408,8 @@ function EditorScreenContent({
     }
   }, [exporting, navigationBlocker]);
 
-  const cropEditing = propertiesPanel === "crop" && !exporting;
+  const cropEditing = activeTool === "crop" && !exporting;
+  const mobileCropEditing = cropEditing && !isDesktopLayout;
   let cropPreviewError: string | null = null;
   try {
     resolveVideoCrop(crop.state.region, previewVideoDimensions);
@@ -444,18 +443,18 @@ function EditorScreenContent({
     finishEditing();
     pausePlayback();
     setPlaybackSidebarOpen(true);
-    setPropertiesPanel("crop");
+    setActivePanel("crop");
     mobileWorkspace.current?.scrollTo({ top: 0 });
   };
   const closeTool = () => {
     finishEditing();
-    setPropertiesPanel(isDesktopLayout ? "subtitles" : null);
-    if (propertiesPanel === "crop") {
+    setActivePanel(isDesktopLayout ? "subtitles" : null);
+    if (activeTool === "crop") {
       mobileWorkspace.current?.scrollTo({ top: 0 });
     }
-    if (!isDesktopLayout && propertiesPanel) {
+    if (!isDesktopLayout && activeTool) {
       document
-        .querySelector<HTMLButtonElement>(`#editor-tool-${propertiesPanel}`)
+        .querySelector<HTMLButtonElement>(`#editor-tool-${activeTool}`)
         ?.focus();
     }
   };
@@ -736,10 +735,24 @@ function EditorScreenContent({
     [duration, frameStepSeconds, getPlaybackTime, pausePlayback, seekToTime],
   );
   const search = useSubtitleSearch({
+    loading: subtitleLoading,
+    open: activePanel === "find",
+    workspace,
+    onOpenChange(open) {
+      finishEditing();
+      if (open) {
+        setPlaybackSidebarOpen(true);
+      }
+      setActivePanel(open ? "find" : null);
+    },
+    onJump(timeSeconds) {
+      seekToTime(timeSeconds, "subtitle");
+      centerTimeline(timeSeconds);
+    },
     cues: subtitleCues,
     hasDuration,
     mobile: !isDesktopLayout,
-    toolOpen: propertiesPanel !== null,
+    toolOpen: activeTool !== null,
     getPlaybackTime,
   });
   useEditorKeyboardShortcuts({
@@ -841,7 +854,7 @@ function EditorScreenContent({
       <EditorPreview
         crop={previewCrop}
         cropEditing={cropEditing}
-        fitHeight={cropEditing && !isDesktopLayout}
+        fitHeight={mobileCropEditing}
         videoDimensions={previewVideoDimensions}
         cropOverlay={
           cropEditing &&
@@ -898,26 +911,14 @@ function EditorScreenContent({
       pausePlayback();
     }
     setPlaybackSidebarOpen(true);
-    setPropertiesPanel(tool);
+    setActivePanel(tool);
   };
   const renderControls = (section: EditorControlsSection = "workspace") => (
     <EditorControls
       section={section}
-      subtitleSearch={
-        search.control &&
-        section === "workspace" && (
-          <EditorSubtitleSearch
-            {...search.control}
-            workspace={workspace}
-            onJump={(timeSeconds) => {
-              seekToTime(timeSeconds, "subtitle");
-              centerTimeline(timeSeconds);
-            }}
-          />
-        )
-      }
+      subtitleSearch={search.mobileControl}
       onTrimClick={() => changeTool("trim")}
-      inspectorOpen={!isDesktopLayout && propertiesPanel !== null}
+      inspectorOpen={!isDesktopLayout && activeTool !== null}
       trackNamesVisible={trackNamesVisible}
       onTrackNamesVisibleChange={setTrackNamesVisible}
       historyControls={
@@ -973,7 +974,7 @@ function EditorScreenContent({
   const timelinePane = (
     <EditorTimelinePane
       variant={layoutVariant}
-      controls={cropEditing && !isDesktopLayout ? null : renderControls()}
+      controls={mobileCropEditing ? null : renderControls()}
       hasDuration={hasDuration}
       timeline={editorTimeline}
     />
@@ -1027,7 +1028,7 @@ function EditorScreenContent({
     cropLoading
   );
   function renderMobileInspector() {
-    switch (propertiesPanel) {
+    switch (activeTool) {
       case "crop": {
         return cropControls;
       }
@@ -1070,17 +1071,18 @@ function EditorScreenContent({
     <EditorPropertyAccordion
       multiple={false}
       className="h-full"
-      value={propertiesPanel ? [propertiesPanel] : []}
+      value={activePanel ? [activePanel] : []}
       onValueChange={(panels) => {
         const next = panels[0] ?? "";
         if (next === "crop") {
           openCrop();
         } else {
           finishEditing();
-          setPropertiesPanel(next === "subtitles" ? "subtitles" : null);
+          setActivePanel(next === "subtitles" || next === "find" ? next : null);
         }
       }}
     >
+      {search.panel}
       <EditorPropertyAccordionItem
         value="subtitles"
         title="Subtitles"
@@ -1142,6 +1144,15 @@ function EditorScreenContent({
       onPointerDownCapture={guardEditorEdit}
       onClickCapture={guardEditorEdit}
       onKeyDownCapture={guardEditorEdit}
+      onKeyDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          event.key === "Escape" &&
+          activePanel === "find"
+        ) {
+          setActivePanel(null);
+        }
+      }}
       onCompositionEndCapture={() => {
         const action = compositionAction.current;
         compositionAction.current = null;
@@ -1212,7 +1223,7 @@ function EditorScreenContent({
         ) : (
           <EditorMobileLayout
             ref={mobileWorkspace}
-            tool={propertiesPanel}
+            tool={activeTool}
             onToolChange={changeTool}
             onDone={closeTool}
             cropDisabled={cropDisabled}

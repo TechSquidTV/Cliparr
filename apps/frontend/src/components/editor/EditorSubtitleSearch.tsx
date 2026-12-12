@@ -1,8 +1,9 @@
-import { Popover } from "@base-ui/react/popover";
 import { formatTimecode } from "@techsquidtv/canvas-timeline/utils";
 import { Search, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { EditorPropertyAccordionItem } from "@/components/editor/EditorPropertyControls";
+import { resolveEditorShortcutCommand } from "@/components/editor/editorShortcutCommands";
 import { editorIconButtonClassName } from "@/components/ui/control-styles";
 import {
   Drawer,
@@ -10,7 +11,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { ControlTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import {
   findSubtitleMatches,
@@ -24,182 +24,188 @@ const label = "Find in subtitles";
 export function useSubtitleSearch({
   cues,
   hasDuration,
+  loading,
   mobile,
   toolOpen,
+  open,
   getPlaybackTime,
+  workspace,
+  onOpenChange,
+  onJump,
 }: {
   cues: readonly SubtitleCue[];
   hasDuration: boolean;
+  loading: boolean;
   mobile: boolean;
   toolOpen: boolean;
+  open: boolean;
   getPlaybackTime: () => number;
-}) {
-  const lastQuery = useRef("");
-  const [session, setSession] = useState<{
-    origin: number;
-    initialQuery: string;
-  } | null>(null);
-  function onOpenChange(open: boolean) {
-    setSession(
-      open
-        ? { origin: getPlaybackTime(), initialQuery: lastQuery.current }
-        : null,
-    );
-  }
-  function rememberQuery(query: string) {
-    lastQuery.current = query;
-  }
-  const available = hasDuration && cues.length > 0 && !(mobile && toolOpen);
-  return {
-    open: available ? () => onOpenChange(true) : undefined,
-    control: available
-      ? { cues, mobile, session, onOpenChange, rememberQuery }
-      : null,
-  };
-}
-
-type SearchControl = NonNullable<
-  ReturnType<typeof useSubtitleSearch>["control"]
->;
-
-export function EditorSubtitleSearch({
-  cues,
-  mobile,
-  session,
-  onOpenChange,
-  onJump,
-  rememberQuery,
-  workspace,
-}: SearchControl & {
   workspace: HTMLDivElement | null;
+  onOpenChange: (open: boolean) => void;
   onJump: (time: number) => void;
 }) {
+  const lastQuery = useRef("");
   const input = useRef<HTMLInputElement>(null);
-  const open = session !== null;
   const jumped = useRef(false);
-  function finalFocus() {
-    return !jumped.current;
-  }
-  function onOpenChangeComplete(visible: boolean) {
-    if (!visible && jumped.current) {
-      workspace?.focus({ preventScroll: true });
+  const available = hasDuration && !loading && cues.length > 0;
+  const enabled = available && !(mobile && toolOpen);
+  useLayoutEffect(() => {
+    if (open && !available) {
+      onOpenChange(false);
     }
-  }
+  }, [available, open, onOpenChange]);
   function changeOpen(visible: boolean) {
     jumped.current = false;
     onOpenChange(visible);
   }
-  const trigger = (
-    <button
-      type="button"
-      aria-label={label}
-      className={editorIconButtonClassName(
-        mobile ? { variant: "ghost", className: "h-11 w-11" } : {},
-      )}
-    >
-      <Search className="size-4" />
-    </button>
-  );
-  const content = open && (
+  function find() {
+    if (open && input.current) {
+      input.current.focus();
+      input.current.select();
+    } else {
+      changeOpen(true);
+    }
+  }
+  function jump(time: number) {
+    if (mobile) {
+      jumped.current = true;
+      onOpenChange(false);
+    } else {
+      workspace?.focus({ preventScroll: true });
+    }
+    onJump(time);
+  }
+  const content = open && enabled && (
     <SearchResults
       cues={cues}
-      {...session}
-      onQueryChange={rememberQuery}
-      input={input}
-      onClose={() => changeOpen(false)}
-      onJump={(time) => {
-        jumped.current = true;
-        onOpenChange(false);
-        onJump(time);
+      mobile={mobile}
+      getPlaybackTime={getPlaybackTime}
+      getQuery={() => lastQuery.current}
+      rememberQuery={(value) => {
+        lastQuery.current = value;
       }}
+      input={input}
+      onClose={() => {
+        changeOpen(false);
+        if (!mobile) {
+          workspace?.focus({ preventScroll: true });
+        }
+      }}
+      onJump={jump}
     />
   );
-
-  if (mobile) {
-    return (
+  return {
+    open: enabled ? find : undefined,
+    panel: (
+      <EditorPropertyAccordionItem
+        value="find"
+        title="Find"
+        fillAvailable
+        disabled={!available}
+        disabledReason={
+          loading
+            ? "Loading subtitles…"
+            : "Load a subtitle track to search dialogue."
+        }
+        action={
+          <span
+            aria-hidden="true"
+            className="font-mono text-xs text-muted-foreground"
+          >
+            {loading ? "Loading…" : "Ctrl / ⌘ F"}
+          </span>
+        }
+      >
+        <div className="flex h-full min-h-0 flex-col">{content}</div>
+      </EditorPropertyAccordionItem>
+    ),
+    mobileControl: mobile && enabled && (
       <Drawer
         open={open}
         onOpenChange={changeOpen}
-        onOpenChangeComplete={onOpenChangeComplete}
+        onOpenChangeComplete={(visible) => {
+          if (!visible && jumped.current) {
+            workspace?.focus({ preventScroll: true });
+          }
+        }}
       >
-        <DrawerTrigger render={trigger} />
+        <DrawerTrigger
+          render={
+            <button
+              type="button"
+              aria-label={label}
+              className={editorIconButtonClassName({
+                variant: "ghost",
+                className: "h-11 w-11",
+              })}
+            >
+              <Search className="size-4" />
+            </button>
+          }
+        />
         <DrawerContent
           initialFocus={input}
-          finalFocus={finalFocus}
+          finalFocus={() => !jumped.current}
           className="bg-editor-panel"
         >
           <DrawerTitle className="sr-only">{label}</DrawerTitle>
           {content}
         </DrawerContent>
       </Drawer>
-    );
-  }
-  return (
-    <Popover.Root
-      open={open}
-      onOpenChange={changeOpen}
-      onOpenChangeComplete={onOpenChangeComplete}
-    >
-      <ControlTooltip label={label}>
-        <Popover.Trigger render={trigger} />
-      </ControlTooltip>
-      <Popover.Portal>
-        <Popover.Positioner
-          side="top"
-          align="start"
-          sideOffset={8}
-          collisionPadding={8}
-          className="z-50"
-        >
-          <Popover.Popup
-            initialFocus={input}
-            finalFocus={finalFocus}
-            className="flex max-h-(--available-height) w-96 max-w-[90vw] flex-col overflow-hidden rounded-md border border-editor-border bg-editor-panel text-foreground shadow-xl"
-          >
-            <Popover.Title className="sr-only">{label}</Popover.Title>
-            {content}
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
-  );
+    ),
+  };
 }
 
 function SearchResults({
   cues,
-  origin,
-  initialQuery,
-  onQueryChange,
+  mobile,
+  getPlaybackTime,
+  getQuery,
+  rememberQuery,
   input,
   onClose,
   onJump,
 }: {
   cues: readonly SubtitleCue[];
-  origin: number;
-  initialQuery: string;
-  onQueryChange: (query: string) => void;
+  mobile: boolean;
+  getPlaybackTime: () => number;
+  getQuery: () => string;
+  rememberQuery: (value: string) => void;
   input: React.RefObject<HTMLInputElement | null>;
   onClose: () => void;
   onJump: (time: number) => void;
 }) {
-  const [query, setQuery] = useState(initialQuery);
+  const [origin, setOrigin] = useState(getPlaybackTime);
+  const [query, setQuery] = useState(getQuery);
+  useLayoutEffect(() => {
+    if (!mobile) {
+      input.current?.focus({ preventScroll: true });
+    }
+  }, [input, mobile]);
+  function updateQuery(value: string) {
+    setOrigin(getPlaybackTime());
+    setQuery(value);
+    rememberQuery(value);
+    setSelection(null);
+  }
   const track = useMemo(() => subtitleSearchText(cues), [cues]);
   const results = useMemo(
     () => findSubtitleMatches(track, query),
     [track, query],
   );
   const [selection, setSelection] = useState<number | null>(null);
-  let active = selection ?? 0;
-  if (selection === null || !results[active]) {
-    active = 0;
+  const nearest = useMemo(() => {
+    let closest = 0;
     for (const [index, match] of results.entries()) {
       if (
-        Math.abs(match.time - origin) < Math.abs(results[active].time - origin)
+        Math.abs(match.time - origin) < Math.abs(results[closest].time - origin)
       ) {
-        active = index;
+        closest = index;
       }
     }
-  }
+    return closest;
+  }, [results, origin]);
+  const active = selection !== null && results[selection] ? selection : nearest;
   const pageStart = Math.floor(active / PAGE_SIZE) * PAGE_SIZE;
   const pageEnd = Math.min(pageStart + PAGE_SIZE, results.length);
   const matchCount = `${results.length} ${results.length === 1 ? "match" : "matches"}`;
@@ -214,13 +220,13 @@ function SearchResults({
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 border-b border-editor-border px-3 py-1">
+      <div className="flex shrink-0 items-center gap-2 border-b border-editor-border px-3 py-1 lg:mx-3 lg:mt-3 lg:rounded-md lg:border lg:bg-editor-workspace lg:py-0 lg:focus-within:border-primary">
         <Search className="size-4 text-muted-foreground" />
         <input
           ref={input}
           role="combobox"
           aria-label={label}
-          placeholder={label}
+          placeholder={mobile ? label : "Search subtitles…"}
           aria-expanded={true}
           aria-controls={listId}
           aria-autocomplete="list"
@@ -231,12 +237,26 @@ function SearchResults({
           value={query}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => {
-            setQuery(event.target.value);
-            onQueryChange(event.target.value);
-            setSelection(null);
+            updateQuery(event.target.value);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || results.length === 0) {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
+            if (!mobile && event.key === "Escape") {
+              event.preventDefault();
+              onClose();
+              return;
+            }
+            if (
+              !mobile &&
+              resolveEditorShortcutCommand(event) === "find-subtitles"
+            ) {
+              event.preventDefault();
+              event.currentTarget.select();
+              return;
+            }
+            if (results.length === 0) {
               return;
             }
             if (event.key === "Enter") {
@@ -255,8 +275,16 @@ function SearchResults({
         />
         <button
           type="button"
-          aria-label="Close subtitle search"
-          onClick={onClose}
+          aria-label={mobile ? "Close subtitle search" : "Clear search"}
+          disabled={!mobile && !query}
+          onClick={() => {
+            if (mobile) {
+              onClose();
+            } else {
+              updateQuery("");
+              input.current?.focus();
+            }
+          }}
           className={editorIconButtonClassName({
             variant: "ghost",
             className: "max-lg:size-11",
@@ -297,7 +325,7 @@ function SearchResults({
         role="listbox"
         aria-label="Subtitle matches"
         id={listId}
-        className="max-h-[min(40dvh,20rem)] overflow-y-auto overscroll-contain"
+        className="min-h-0 overflow-y-auto overscroll-contain max-lg:max-h-[min(40dvh,20rem)] lg:flex-1"
       >
         {results
           .slice(pageStart, pageEnd)
@@ -313,10 +341,14 @@ function SearchResults({
                 aria-setsize={results.length}
                 aria-selected={active === index}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-baseline gap-3 px-3 py-2 text-sm hover:bg-editor-control-hover",
-                  active === index && "bg-primary/10",
+                  "flex min-h-11 cursor-pointer items-baseline gap-3 px-3 py-2 text-sm hover:bg-editor-control-hover lg:flex-col lg:gap-1 lg:border-b lg:border-editor-border lg:py-3",
+                  active === index &&
+                    "bg-primary/10 lg:shadow-[inset_2px_0_var(--color-primary)]",
                 )}
-                onClick={() => onJump(time)}
+                onClick={() => {
+                  setSelection(index);
+                  onJump(time);
+                }}
               >
                 <span className="font-mono text-xs text-muted-foreground">
                   {formatTimecode(time)}
