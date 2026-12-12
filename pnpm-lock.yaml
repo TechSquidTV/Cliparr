@@ -184,7 +184,7 @@ settings:
 catalogs:
   default:
     '@types/node':
-      specifier: ^26.6.10
+      specifier: ^26.6.11
       version: 26.6.11
 
 overrides:
