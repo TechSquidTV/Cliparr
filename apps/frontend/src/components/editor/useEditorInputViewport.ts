@@ -76,5 +76,5 @@ export function useEditorInputViewport(onResize: () => void) {
       reset();
     };
   }, [root, onResize]);
-  return connectRoot;
+  return { root, connectRoot };
 }
