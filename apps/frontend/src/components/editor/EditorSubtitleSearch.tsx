@@ -1,6 +1,14 @@
 import { formatTimecode } from "@techsquidtv/canvas-timeline/utils";
-import { Search, X } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LocateFixed, Search, X } from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { EditorPropertyAccordionItem } from "@/components/editor/EditorPropertyControls";
 import { resolveEditorShortcutCommand } from "@/components/editor/editorShortcutCommands";
@@ -16,13 +24,18 @@ import {
   findSubtitleMatches,
   subtitleSearchText,
 } from "@/lib/subtitles/findSubtitleMatches";
+import { createSubtitleCueReader } from "@/lib/subtitles/getActiveSubtitleCue";
 import type { SubtitleCue } from "@/lib/subtitles/types";
 
+const DesktopSubtitleList = lazy(
+  () => import("@/components/editor/DesktopSubtitleList"),
+);
 const PAGE_SIZE = 50;
 const label = "Find in subtitles";
 
 export function useSubtitleSearch({
   cues,
+  currentTime,
   hasDuration,
   loading,
   mobile,
@@ -34,6 +47,7 @@ export function useSubtitleSearch({
   onJump,
 }: {
   cues: readonly SubtitleCue[];
+  currentTime: number;
   hasDuration: boolean;
   loading: boolean;
   mobile: boolean;
@@ -78,6 +92,7 @@ export function useSubtitleSearch({
   const content = open && enabled && (
     <SearchResults
       cues={cues}
+      currentTime={currentTime}
       mobile={mobile}
       getPlaybackTime={getPlaybackTime}
       getQuery={() => lastQuery.current}
@@ -158,6 +173,7 @@ export function useSubtitleSearch({
 
 function SearchResults({
   cues,
+  currentTime,
   mobile,
   getPlaybackTime,
   getQuery,
@@ -167,6 +183,7 @@ function SearchResults({
   onJump,
 }: {
   cues: readonly SubtitleCue[];
+  currentTime: number;
   mobile: boolean;
   getPlaybackTime: () => number;
   getQuery: () => string;
@@ -188,36 +205,110 @@ function SearchResults({
     rememberQuery(value);
     setSelection(null);
   }
-  const track = useMemo(() => subtitleSearchText(cues), [cues]);
-  const results = useMemo(
-    () => findSubtitleMatches(track, query),
-    [track, query],
+  const transcript = !mobile && !query.trim();
+  const track = useMemo(
+    () => (transcript ? null : subtitleSearchText(cues)),
+    [cues, transcript],
   );
+  const results = useMemo(
+    () =>
+      track
+        ? findSubtitleMatches(track, query)
+        : cues.map((cue, index) => ({
+            time: cue.startTime,
+            firstCue: index,
+            lastCue: index,
+            before: cue.text,
+            highlight: "",
+            after: "",
+          })),
+    [cues, track, query],
+  );
+  const [following, setFollowing] = useState(true);
   const [selection, setSelection] = useState<number | null>(null);
-  const nearest = useMemo(() => {
-    let closest = 0;
-    for (const [index, match] of results.entries()) {
-      if (
-        Math.abs(match.time - origin) < Math.abs(results[closest].time - origin)
-      ) {
-        closest = index;
-      }
-    }
-    return closest;
-  }, [results, origin]);
-  const active = selection !== null && results[selection] ? selection : nearest;
+  const current = useCurrentResult(cues, results, mobile ? null : currentTime);
+  const active =
+    selection !== null && results[selection]
+      ? selection
+      : (current ?? nearestResult(results, mobile ? origin : currentTime));
   const pageStart = Math.floor(active / PAGE_SIZE) * PAGE_SIZE;
   const pageEnd = Math.min(pageStart + PAGE_SIZE, results.length);
-  const matchCount = `${results.length} ${results.length === 1 ? "match" : "matches"}`;
+  const matchCount = transcript
+    ? "Transcript"
+    : `${results.length} ${results.length === 1 ? "match" : "matches"}`;
   const emptyMessage = query.trim()
     ? "No matches"
     : "Type a phrase to find a moment";
   const listId = useId();
   const selected = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    selected.current?.scrollIntoView({ block: "nearest" });
-  }, [active, results]);
-
+    if (mobile) {
+      selected.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [mobile, results, active]);
+  function pauseFollowing() {
+    setFollowing(false);
+    setSelection(null);
+  }
+  function jumpTo(index: number) {
+    setSelection(null);
+    onJump(results[index].time);
+  }
+  function renderOption(
+    index: number,
+    measure?: React.Ref<HTMLDivElement>,
+    start?: number,
+  ) {
+    const { time, before, highlight, after } = results[index];
+    return (
+      <div
+        key={`${time}-${index}`}
+        id={`${listId}-${index}`}
+        ref={measure}
+        data-index={index}
+        style={
+          start === undefined
+            ? undefined
+            : { transform: `translateY(${start}px)` }
+        }
+        aria-current={current === index ? "time" : undefined}
+        role="option"
+        aria-posinset={index + 1}
+        aria-setsize={results.length}
+        aria-selected={active === index}
+        className={cn(
+          "flex min-h-11 cursor-pointer items-baseline gap-3 px-3 py-2 text-sm hover:bg-editor-control-hover lg:absolute lg:inset-x-0 lg:top-0 lg:flex-col lg:gap-1 lg:border-b lg:border-editor-border lg:py-3",
+          active === index && "bg-primary/10",
+          current === index && "shadow-[inset_2px_0_var(--color-primary)]",
+        )}
+        onClick={() => jumpTo(index)}
+      >
+        <span
+          className={cn(
+            "flex items-center gap-1.5 font-mono text-xs text-muted-foreground",
+            current === index && "text-primary",
+          )}
+        >
+          {current === index && (
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-primary"
+            />
+          )}
+          {formatTimecode(time)}
+        </span>
+        <span className="wrap-anywhere">
+          {before}
+          {highlight && (
+            <mark className="bg-transparent font-semibold text-primary">
+              {highlight}
+            </mark>
+          )}
+          {after}
+        </span>
+      </div>
+    );
+  }
   return (
     <>
       <div className="flex shrink-0 items-center gap-2 border-b border-editor-border px-3 py-1 lg:mx-3 lg:mt-3 lg:rounded-md lg:border lg:bg-editor-workspace lg:py-0 lg:focus-within:border-primary">
@@ -261,7 +352,7 @@ function SearchResults({
             }
             if (event.key === "Enter") {
               event.preventDefault();
-              onJump(results[active].time);
+              jumpTo(active);
             } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
               setSelection(
@@ -297,7 +388,21 @@ function SearchResults({
         <div role="status" className="py-2">
           {results.length > 0 ? matchCount : emptyMessage}
         </div>
-        {results.length > PAGE_SIZE && (
+        {!mobile && (
+          <button
+            type="button"
+            aria-pressed={following}
+            className="editor-control-focus inline-flex min-h-9 items-center gap-1.5 hover:text-foreground aria-pressed:text-primary"
+            onClick={() => {
+              setSelection(null);
+              setFollowing(!following);
+            }}
+          >
+            <LocateFixed className="size-3.5" />
+            Follow playhead
+          </button>
+        )}
+        {mobile && results.length > PAGE_SIZE && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -321,52 +426,90 @@ function SearchResults({
           </div>
         )}
       </div>
-      <div
-        role="listbox"
-        aria-label="Subtitle matches"
-        id={listId}
-        className="min-h-0 overflow-y-auto overscroll-contain max-lg:max-h-[min(40dvh,20rem)] lg:flex-1"
-      >
-        {results
-          .slice(pageStart, pageEnd)
-          .map(({ time, before, highlight, after }, offset) => {
+      {mobile ? (
+        <div
+          role="listbox"
+          aria-label="Subtitle matches"
+          id={listId}
+          className="min-h-0 max-h-[min(40dvh,20rem)] overflow-y-auto overscroll-contain"
+        >
+          {results.slice(pageStart, pageEnd).map((_, offset) => {
             const index = pageStart + offset;
-            return (
-              <div
-                key={`${time}-${index}`}
-                id={`${listId}-${index}`}
-                ref={active === index ? selected : undefined}
-                role="option"
-                aria-posinset={index + 1}
-                aria-setsize={results.length}
-                aria-selected={active === index}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-baseline gap-3 px-3 py-2 text-sm hover:bg-editor-control-hover lg:flex-col lg:gap-1 lg:border-b lg:border-editor-border lg:py-3",
-                  active === index &&
-                    "bg-primary/10 lg:shadow-[inset_2px_0_var(--color-primary)]",
-                )}
-                onClick={() => {
-                  setSelection(index);
-                  onJump(time);
-                }}
-              >
-                <span className="font-mono text-xs text-muted-foreground">
-                  {formatTimecode(time)}
-                </span>
-                <span className="wrap-anywhere">
-                  {before}
-                  <mark className="bg-transparent font-semibold text-primary">
-                    {highlight}
-                  </mark>
-                  {after}
-                </span>
-              </div>
-            );
+            return renderOption(index, active === index ? selected : undefined);
           })}
-      </div>
+        </div>
+      ) : (
+        <Suspense fallback={<div className="flex-1" />}>
+          <DesktopSubtitleList
+            id={listId}
+            label={transcript ? "Transcript" : "Subtitle matches"}
+            count={results.length}
+            active={active}
+            follow={following || selection !== null}
+            onManualScroll={pauseFollowing}
+            renderOption={renderOption}
+          />
+        </Suspense>
+      )}
       <div className="hidden border-t border-editor-border px-3 py-2 text-xs text-muted-foreground lg:block">
         ↑ ↓ Navigate · Enter Jump to line · Esc Close
       </div>
     </>
   );
+}
+
+function useCurrentResult(
+  cues: readonly SubtitleCue[],
+  results: ReturnType<typeof findSubtitleMatches>,
+  time: number | null,
+) {
+  const read = useMemo(() => createSubtitleCueReader(cues), [cues]);
+  const enabled = time !== null;
+  const indices = useMemo(() => {
+    const byCue = new Map<SubtitleCue, number>();
+    if (enabled) {
+      for (const [index, result] of results.entries()) {
+        for (let cue = result.firstCue; cue <= result.lastCue; cue++) {
+          byCue.set(cues[cue], index);
+        }
+      }
+    }
+    return byCue;
+  }, [cues, results, enabled]);
+  if (time !== null) {
+    for (const cue of read(time)) {
+      const index = indices.get(cue);
+      if (index !== undefined) {
+        return index;
+      }
+    }
+  }
+  return null;
+}
+
+// During a pause between lines, keep navigation near the playhead.
+function nearestResult(
+  results: ReturnType<typeof findSubtitleMatches>,
+  time: number,
+) {
+  let low = 0;
+  let high = results.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (results[middle].time < time) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  if (low === 0) {
+    return 0;
+  }
+  if (
+    low === results.length ||
+    time - results[low - 1].time <= results[low].time - time
+  ) {
+    return low - 1;
+  }
+  return low;
 }

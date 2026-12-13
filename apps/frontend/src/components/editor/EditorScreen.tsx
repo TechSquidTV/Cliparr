@@ -735,6 +735,7 @@ function EditorScreenContent({
     [duration, frameStepSeconds, getPlaybackTime, pausePlayback, seekToTime],
   );
   const search = useSubtitleSearch({
+    currentTime,
     loading: subtitleLoading,
     open: activePanel === "find",
     workspace,
