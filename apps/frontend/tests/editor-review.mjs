@@ -222,6 +222,21 @@ end scene.
         }
       }
       await focusSearch();
+      if (!mobile) {
+        const transcript = page.getByRole("listbox", { name: "Transcript" });
+        await transcript.getByRole("option").last().waitFor();
+        assert.equal(await transcript.getByRole("option").count(), 4);
+        await transcript.getByRole("option", { name: /First line/ }).click();
+        await page.keyboard.press("Space");
+        await transcript
+          .locator('[aria-current="time"]')
+          .filter({ hasText: "Second line" })
+          .waitFor();
+        await page.keyboard.press("Space");
+        await transcript.getByRole("option", { name: /First line/ }).click();
+        await time(0).waitFor();
+        await focusSearch();
+      }
       await page.keyboard.type("line");
       await page.getByText("3 matches").waitFor();
       await page.keyboard.press("ArrowDown");
@@ -333,21 +348,68 @@ async function checkLongSubtitleSearch({ browser, url }) {
     await page.getByRole("button", { name: "Find", exact: true }).click();
     const input = page.getByRole("combobox", { name: "Find in subtitles" });
     await input.and(page.locator(":focus")).waitFor();
+    const transcript = page.getByRole("listbox", { name: "Transcript" });
+    const follow = page.getByRole("button", { name: "Follow playhead" });
+    const current = transcript.locator('[aria-current="time"]');
+    const seek = async (seconds) => {
+      await page.getByRole("button", { name: /Edit preview time:/ }).click();
+      const field = page.getByRole("textbox", {
+        name: "Edit preview time",
+        exact: true,
+      });
+      await field.fill(String(seconds));
+      await field.press("Enter");
+    };
+    await current.filter({ hasText: /Dialogue 1$/ }).waitFor();
+    assert.ok((await transcript.getByRole("option").count()) < 50);
+    await seek(4000);
+    await current.filter({ hasText: /Dialogue 1001$/ }).waitFor();
+    const waitForVisibleSelection = () =>
+      page.waitForFunction(() => {
+        const line = globalThis.document.querySelector(
+          '[role="option"][aria-selected="true"]',
+        );
+        const bounds = line
+          ?.closest('[role="listbox"]')
+          .getBoundingClientRect();
+        return (
+          line &&
+          line.getBoundingClientRect().top >= bounds.top - 1 &&
+          line.getBoundingClientRect().bottom <= bounds.bottom + 1
+        );
+      });
+    await waitForVisibleSelection();
+    await transcript.hover();
+    await page.mouse.wheel(0, 850);
+    await page
+      .getByRole("button", { name: "Follow playhead", pressed: false })
+      .waitFor();
+    await seek(0);
+    assert.ok(await transcript.evaluate((element) => element.scrollTop > 1000));
+    await follow.click();
+    await page.waitForFunction(
+      () => globalThis.document.querySelector('[role="listbox"]').scrollTop < 2,
+    );
     await input.fill("dialogue");
     await page.getByText("2000 matches").waitFor();
-    assert.equal(await page.getByRole("option").count(), 50);
+    assert.ok((await page.getByRole("option").count()) < 50);
     await input.press("ArrowUp");
     await page
-      .getByRole("option", { name: /Dialogue 2000/, selected: true })
+      .getByRole("option", { name: /Dialogue 2000$/, selected: true })
       .waitFor();
+    await waitForVisibleSelection();
     await input.press("ArrowDown");
-    await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page
-      .getByRole("option", { name: /Dialogue 51$/, selected: true })
-      .waitFor();
-    await page.getByRole("button", { name: "Previous", exact: true }).click();
     await page
       .getByRole("option", { name: /Dialogue 1$/, selected: true })
+      .waitFor();
+    await waitForVisibleSelection();
+    await input.press("ArrowDown");
+    await page
+      .getByRole("option", { name: /Dialogue 2$/, selected: true })
+      .waitFor();
+    await page
+      .locator('[role="option"][aria-current="time"]')
+      .filter({ hasText: /Dialogue 1$/ })
       .waitFor();
     await page
       .locator("aside")
@@ -358,7 +420,8 @@ async function checkLongSubtitleSearch({ browser, url }) {
     assert.equal(await input.inputValue(), "dialogue");
     await page.getByRole("button", { name: "Clear search" }).click();
     assert.equal(await input.inputValue(), "");
-    assert.equal(await page.getByRole("option").count(), 0);
+    await transcript.waitFor();
+    await current.filter({ hasText: /Dialogue 1$/ }).waitFor();
   } finally {
     await page.close();
   }

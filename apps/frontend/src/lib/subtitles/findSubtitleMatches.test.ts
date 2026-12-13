@@ -20,6 +20,8 @@ const track = subtitleSearchText(
 void test("finds a phrase across cues and preserves the original text", () => {
   assert.deepEqual(findSubtitleMatches(track, " very intense a mushroom "), [
     {
+      firstCue: 0,
+      lastCue: 2,
       time: 0,
       before: "It’s very, ",
       highlight: "very INTENSE.\nA mushroom",

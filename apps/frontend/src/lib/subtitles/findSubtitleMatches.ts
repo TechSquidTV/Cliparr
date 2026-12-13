@@ -49,6 +49,8 @@ export function findSubtitleMatches(
 ) {
   const needle = searchableText(query).value;
   const matches: {
+    firstCue: number;
+    lastCue: number;
     time: number;
     before: string;
     highlight: string;
@@ -82,6 +84,8 @@ export function findSubtitleMatches(
       continue;
     }
     matches.push({
+      firstCue: cueIndex,
+      lastCue: last,
       time: cue.time,
       before: text.slice(cue.start, start),
       highlight: text.slice(start, end),
