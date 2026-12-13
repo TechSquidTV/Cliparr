@@ -118,7 +118,7 @@ export function FeatureControls() {
         <DashboardMobileMenu
           appVersion="1.2.3"
           latestRelease={null}
-          onDisconnect={() => setAction("Disconnected")}
+          onSignOut={() => setAction("Signed out")}
         />
         <output aria-label="Last test action">{action}</output>
         <SourceCard

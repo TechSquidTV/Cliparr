@@ -6,7 +6,14 @@ import test from "node:test";
 import { eq, sql } from "drizzle-orm";
 
 import { getDatabase } from "@/db/database";
-import { upsertProviderAccountByAccessToken } from "@/db/providerAccountsRepository";
+import {
+  getMediaSourceForAccount,
+  upsertMediaSource,
+} from "@/db/mediaSourcesRepository";
+import {
+  getProviderAccount,
+  upsertProviderAccountByAccessToken,
+} from "@/db/providerAccountsRepository";
 import {
   createRememberedProviderSession,
   getRememberedProviderSession,
@@ -278,6 +285,71 @@ void test("revocation during restore preserves shared cookies and the establishe
   });
 });
 
+void test("signing out revokes only this browser and keeps its provider sources available to another browser", async () => {
+  await withTestApp(async (baseUrl, fetchLocal) => {
+    const account = upsertProviderAccountByAccessToken({
+      providerId: "plex",
+      label: "Shared account",
+      accessToken: "account-token",
+    });
+    assert.ok(account);
+    const source = upsertMediaSource({
+      providerId: "plex",
+      providerAccountId: account.id,
+      name: "Home server",
+      baseUrl: "https://media.example",
+      externalId: "home",
+    });
+    assert.ok(source);
+    const browserCookies = () => {
+      const session = createProviderSession({
+        providerId: "plex",
+        providerAccountId: account.id,
+        userToken: "account-token",
+      });
+      const remembered = createRememberedProviderSession(
+        session.providerAccountId,
+      );
+      return {
+        session,
+        remembered,
+        cookie: `${CREDENTIAL_COOKIE_NAMES.session}=${session.id}; ${CREDENTIAL_COOKIE_NAMES.rememberedSession}=${remembered.token}`,
+      };
+    };
+    const laptop = browserCookies();
+    const phone = browserCookies();
+    const response = await fetchLocal(`${baseUrl}/api/session/browser`, {
+      method: "DELETE",
+      headers: { cookie: laptop.cookie },
+    });
+    assert.equal(response.status, 204);
+    assert.equal(
+      readSetCookieValue(response, CREDENTIAL_COOKIE_NAMES.session),
+      "",
+    );
+    assert.equal(
+      readSetCookieValue(response, CREDENTIAL_COOKIE_NAMES.rememberedSession),
+      "",
+    );
+    assert.equal(getProviderSession(laptop.session.id), undefined);
+    assert.equal(
+      getRememberedProviderSession(laptop.remembered.token),
+      undefined,
+    );
+    const laptopSession = await fetchLocal(`${baseUrl}/api/session`, {
+      headers: { cookie: laptop.cookie },
+    });
+    assert.equal(laptopSession.status, 401);
+    assert.ok(getProviderAccount(account.id));
+    assert.ok(getMediaSourceForAccount(source.id, account.id));
+    const phoneSession = await fetchLocal(`${baseUrl}/api/session`, {
+      headers: { cookie: phone.cookie },
+    });
+    assert.equal(phoneSession.status, 200);
+    assert.ok(getRememberedProviderSession(phone.remembered.token));
+  });
+});
+
 void test("logout revokes the rotated token and removes the restored session after a sweep", async () => {
   await withTestApp(async (baseUrl, fetchLocal) => {
     const account = upsertProviderAccountByAccessToken({
@@ -303,7 +375,7 @@ void test("logout revokes the rotated token and removes the restored session aft
     );
     assert.ok(token && sessionId);
     purgeExpiredSessions();
-    const response = await fetchLocal(`${baseUrl}/api/session`, {
+    const response = await fetchLocal(`${baseUrl}/api/session/browser`, {
       method: "DELETE",
       headers: {
         cookie: `${CREDENTIAL_COOKIE_NAMES.rememberedSession}=${token}; ${CREDENTIAL_COOKIE_NAMES.session}=${sessionId}`,
