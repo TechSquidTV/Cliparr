@@ -1082,7 +1082,6 @@ function EditorScreenContent({
         }
       }}
     >
-      {search.panel}
       <EditorPropertyAccordionItem
         value="subtitles"
         title="Subtitles"
@@ -1090,6 +1089,7 @@ function EditorScreenContent({
       >
         {renderSubtitlePanel("h-full min-h-0")}
       </EditorPropertyAccordionItem>
+      {search.panel}
       <EditorPropertyAccordionItem
         value="crop"
         title="Crop"
