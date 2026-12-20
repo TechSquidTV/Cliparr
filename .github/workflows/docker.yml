@@ -4,6 +4,13 @@ on:
   pull_request:
     branches:
       - main
+  # The merge queue waits for every required check on the merge group. Without
+  # this trigger a queued merge fails with the check never reported.
+  merge_group:
+    types:
+      - checks_requested
+    branches:
+      - main
   push:
     branches:
       - main
