@@ -30,7 +30,7 @@
     },
     "apps/server": {
       "drizzle": false,
-      "ignoreBinaries": ["eslint"],
+      "ignoreBinaries": ["eslint", "openssl"],
       "paths": {
         "@/*": ["./src/*"]
       },

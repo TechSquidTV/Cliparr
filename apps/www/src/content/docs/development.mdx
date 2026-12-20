@@ -13,6 +13,8 @@ import {
 
 Development uses the root pnpm workspace. You need a stable Node 26 LTS version satisfying the root `engines.node` range and the pnpm version pinned in the root `packageManager` field. `.nvmrc` pins the recommended development version and the exact CI/Docker version; newer compatible stable Node 26 releases are also accepted locally. Source installations on Node 24 must upgrade. Install the pinned pnpm version through npm; Corepack cannot launch pnpm 12's native executable.
 
+The server tests use the `openssl` command to generate a temporary certificate for a local HTTPS proxy. Make sure it is on your `PATH` before running `pnpm test` or `pnpm preflight`.
+
 <CommandBlock variants={developmentSetupCommandVariants} label="Local setup" />
 
 The frontend runs on `http://localhost:5173`. The API server runs on `http://localhost:3000` and redirects auth callback pages back to the Vite frontend during development.
