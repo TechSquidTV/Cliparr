@@ -56,9 +56,10 @@
     }
 
     mermaid.initialize({
+      // Mermaid 13 dropped `htmlLabels`; without registering
+      // @mermaid-js/plugin-html-labels, flowchart labels render as SVG text.
       flowchart: {
         curve: "basis",
-        htmlLabels: false,
       },
       fontFamily: "Outfit Variable, ui-sans-serif, sans-serif",
       startOnLoad: false,
