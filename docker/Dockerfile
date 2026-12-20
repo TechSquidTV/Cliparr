@@ -24,7 +24,7 @@ ARG DEV_GID=1000
 RUN groupmod --non-unique --gid "$DEV_GID" node \
   && usermod --uid "$DEV_UID" --gid "$DEV_GID" node
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl jq procps unzip \
+  && apt-get install -y --no-install-recommends curl jq openssl procps unzip \
   && rm -rf /var/lib/apt/lists/* \
   && mkdir -p /data /media /pnpm/store node_modules \
     apps/server/node_modules apps/frontend/node_modules apps/www/node_modules \
