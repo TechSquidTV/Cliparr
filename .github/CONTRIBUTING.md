@@ -8,6 +8,7 @@ Requirements:
 
 - A stable Node.js 26 version satisfying the root `engines.node` range; `.nvmrc` pins the recommended version
 - The pnpm version pinned by the root `packageManager`, installed through npm
+- The `openssl` command on your `PATH` for the server's local TLS tests
 - A Plex or Jellyfin server, or a local video file, for manual end-to-end testing
 
 Use the version from `.nvmrc` for reproducible development, or a newer stable Node 26 version compatible with `engines.node`. CI and Docker require the exact pin. Source installations on Node 24 must upgrade; Docker images include the selected runtime.

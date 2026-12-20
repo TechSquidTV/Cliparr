@@ -98,12 +98,19 @@ export function createPinnedDnsAgent(
       callback(null, first.address, first.family);
     }
   };
-  const connect = buildConnector({ lookup });
+  const defaultConnect = buildConnector({ lookup });
+  const http1Connect = buildConnector({ lookup, allowH2: false });
   return new Agent({
     webSocket: options.webSocket,
     keepAliveTimeout: options.keepAliveTimeout,
     keepAliveMaxTimeout: options.keepAliveMaxTimeout,
     connect(connection, callback) {
+      // Undici retries WebSockets with allowH2=false if the proxy lacks Extended
+      // CONNECT. buildConnector fixes the TLS protocol offer at construction.
+      const connect =
+        "allowH2" in connection && connection.allowH2 === false
+          ? http1Connect
+          : defaultConnect;
       connect(connection, (error, socket) => {
         if (error) {
           callback(error, null);

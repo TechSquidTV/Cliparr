@@ -31,6 +31,8 @@ The dashboard receives live updates over a long-lived server-sent event (SSE) re
 
 If a reverse proxy sits between Cliparr and your media server, it must also support Plex's SSE notifications or Jellyfin's WebSocket connection. The browser connects to Cliparr for updates; Cliparr maintains the provider connections. Delayed updates or repeated reconnects can indicate proxy buffering or timeouts. See [Automatic session updates](/docs/providers#automatic-session-updates) for recovery behavior and Jellyfin compatibility.
 
+You can keep HTTP/2 enabled on your Jellyfin proxy. If the proxy negotiates HTTP/2 without advertising WebSocket support (Extended CONNECT), Cliparr automatically retries the WebSocket handshake over HTTP/1.1 with TLS. The proxy must allow WebSocket upgrades on Jellyfin's `/socket` route for that retry to succeed.
+
 <Callout title="Add authentication at the proxy" tone="info">
   Cliparr does not include a full user or permission system. Use an
   authenticated reverse proxy or private-access layer when you need to limit who
