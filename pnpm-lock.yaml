@@ -292,11 +292,11 @@ importers:
         specifier: ^1.170.41
         version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@techsquidtv/canvas-timeline':
-        specifier: ^0.7.0
-        version: 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^0.8.0
+        version: 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@techsquidtv/canvas-timeline-mediabunny-adapter':
-        specifier: ^0.7.0
-        version: 0.7.0(@techsquidtv/canvas-timeline-react@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(mediabunny@1.66.6)(react@19.3.1)
+        specifier: ^0.8.0
+        version: 0.8.0(@techsquidtv/canvas-timeline-react@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(mediabunny@1.66.6)(react@19.3.1)
       '@techsquidtv/gifenc':
         specifier: 2.0.0
         version: 2.0.0
@@ -2759,15 +2759,15 @@ packages:
     resolution: {integrity: sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==}
     engines: {node: '>=20.19'}
 
-  '@techsquidtv/canvas-timeline-core@0.7.0':
-    resolution: {integrity: sha512-GCk0dT+agTDCiWoPegsHpIGzhyMDnsv1rh0gM89ppWZdCdjyO0GZVV74wvwNA//3tlrlmIC6qBcKc0UjhUv8bw==}
+  '@techsquidtv/canvas-timeline-core@0.8.0':
+    resolution: {integrity: sha512-6n82nyw9qTAW0ozPng6Li7388L/csH81iKH3pFUXBr8B0eUmB6PDVOFTqYjeke9/kyl6c/nKE+uXBL6d8fhl9Q==}
     engines: {node: '>=24'}
 
-  '@techsquidtv/canvas-timeline-html-media-adapter@0.7.0':
-    resolution: {integrity: sha512-4GycKiZapqDpGGhps9IpaosGQ6jmhBWchNDKjUUmQIcwNbL5nKhNr8+Eg1K3X4/VR80NGwxtkvWu4l0OfCVhOw==}
+  '@techsquidtv/canvas-timeline-html-media-adapter@0.8.0':
+    resolution: {integrity: sha512-psJoQ0NS6WqlYCrWjTGx6ykzsQdXnsx/eGBjTYpiz7TJ9MrRTimJG0h+6cURbZvLt7UWl3URSPpCcWC0cya3MQ==}
     engines: {node: '>=24'}
     peerDependencies:
-      '@techsquidtv/canvas-timeline-react': 0.7.0
+      '@techsquidtv/canvas-timeline-react': 0.8.0
       react: ^19.2.7
     peerDependenciesMeta:
       '@techsquidtv/canvas-timeline-react':
@@ -2775,11 +2775,11 @@ packages:
       react:
         optional: true
 
-  '@techsquidtv/canvas-timeline-mediabunny-adapter@0.7.0':
-    resolution: {integrity: sha512-rBSTqtq/uuMOIHfMvnfStq417pL/5o2n0fjPyljwHRF4t5ywLL4cPCA7rwylwzL1sDCv728E4XYYLvQUdSJ48Q==}
+  '@techsquidtv/canvas-timeline-mediabunny-adapter@0.8.0':
+    resolution: {integrity: sha512-FXuHoVewRO5RzJhHB44xEoglehkS8pGQr+nLRZWIToaofJen8JIm2NA6NJ1dh5pqXLEgbeBMvLFxrNJMJh5A+A==}
     engines: {node: '>=24'}
     peerDependencies:
-      '@techsquidtv/canvas-timeline-react': 0.7.0
+      '@techsquidtv/canvas-timeline-react': 0.8.0
       mediabunny: ^1.56.0
       react: ^19.2.7
     peerDependenciesMeta:
@@ -2788,25 +2788,25 @@ packages:
       react:
         optional: true
 
-  '@techsquidtv/canvas-timeline-react@0.7.0':
-    resolution: {integrity: sha512-yj3pho7OxbdutMGbG4Yb6xPjTy8Dag2iS7TSV/WrKKW9GLaqWawsxEYeJZ1CXujKCuNDsoTh3gybKt1SwXIAhw==}
+  '@techsquidtv/canvas-timeline-react@0.8.0':
+    resolution: {integrity: sha512-+5zINsoGsLil6/q76m/YRcHdn/hEYf/FqJdx/tBAhd6RnF8wx2o/LnsWXPkOQ5dQ32ft8Tz3RXTgzsGuwtUlfg==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^19.2.7
       react-dom: ^19.2.7
 
-  '@techsquidtv/canvas-timeline-renderer@0.7.0':
-    resolution: {integrity: sha512-g1RPYxEJLWGIMVEFehDpOyHWPPuOSvuAyUlrnv2d9fAJJbtwZrd7ElYIXkuuTezkGV2EtRxFHMtrBf8GAD5nwQ==}
+  '@techsquidtv/canvas-timeline-renderer@0.8.0':
+    resolution: {integrity: sha512-hizn8dyi9l5CgGbddOtjrrxJMQFoIjsBN3eiR2zk+fDPcScPUKmeiQAWoLERphjrKR5mzUc75hSvPz+Thsst/A==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^19.2.7
 
-  '@techsquidtv/canvas-timeline-utils@0.7.0':
-    resolution: {integrity: sha512-GE84YJ7dzGOjAWbKaz2/TGEK6SuX8zVo+bB8l9+enhBHtmWdzJ5J/6Kl1rxYfVfT1gIDkUxHKy9jsp9qPnf1bw==}
+  '@techsquidtv/canvas-timeline-utils@0.8.0':
+    resolution: {integrity: sha512-nbnFVvLaFPNkyd0EuqRAHuo9oA27JkXVUzKTo2RNyD9wTlLmUFJQSwY1/Sl6eD9dGzLHxw5dpZhUuLvUJ1Lc1A==}
     engines: {node: '>=24'}
 
-  '@techsquidtv/canvas-timeline@0.7.0':
-    resolution: {integrity: sha512-zAEhLrxkLo2dv95ieODYUBim8sSFFEQfXEtUY9jNbr0QhkbtxQq/pb3E7EVe3+sSdQmVzcLkPh4FcZZgG9mXkg==}
+  '@techsquidtv/canvas-timeline@0.8.0':
+    resolution: {integrity: sha512-lP5n+23p4FTmzgfq8qyEW90XrLbgCT2rUmHtKHoCGtn7Tef0krHKX9I35iJAR4ldiH2ocp9TFn3qWc4gV1V8ng==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^19.2.7
@@ -7999,32 +7999,32 @@ snapshots:
 
   '@tanstack/virtual-file-routes@1.162.0': {}
 
-  '@techsquidtv/canvas-timeline-core@0.7.0':
+  '@techsquidtv/canvas-timeline-core@0.8.0':
     dependencies:
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
 
-  '@techsquidtv/canvas-timeline-html-media-adapter@0.7.0(@techsquidtv/canvas-timeline-react@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@techsquidtv/canvas-timeline-html-media-adapter@0.8.0(@techsquidtv/canvas-timeline-react@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@techsquidtv/canvas-timeline-core': 0.7.0
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-core': 0.8.0
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
     optionalDependencies:
-      '@techsquidtv/canvas-timeline-react': 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-react': 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
-  '@techsquidtv/canvas-timeline-mediabunny-adapter@0.7.0(@techsquidtv/canvas-timeline-react@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(mediabunny@1.66.6)(react@19.3.1)':
+  '@techsquidtv/canvas-timeline-mediabunny-adapter@0.8.0(@techsquidtv/canvas-timeline-react@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(mediabunny@1.66.6)(react@19.3.1)':
     dependencies:
-      '@techsquidtv/canvas-timeline-core': 0.7.0
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-core': 0.8.0
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
       mediabunny: 1.66.6
     optionalDependencies:
-      '@techsquidtv/canvas-timeline-react': 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-react': 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
 
-  '@techsquidtv/canvas-timeline-react@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@techsquidtv/canvas-timeline-react@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@techsquidtv/canvas-timeline-core': 0.7.0
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-core': 0.8.0
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     transitivePeerDependencies:
@@ -8032,11 +8032,11 @@ snapshots:
       - '@types/react'
       - date-fns
 
-  '@techsquidtv/canvas-timeline-renderer@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@techsquidtv/canvas-timeline-renderer@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@techsquidtv/canvas-timeline-core': 0.7.0
-      '@techsquidtv/canvas-timeline-react': 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-core': 0.8.0
+      '@techsquidtv/canvas-timeline-react': 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
       react: 19.3.1
     transitivePeerDependencies:
       - '@date-fns/tz'
@@ -8044,15 +8044,15 @@ snapshots:
       - date-fns
       - react-dom
 
-  '@techsquidtv/canvas-timeline-utils@0.7.0': {}
+  '@techsquidtv/canvas-timeline-utils@0.8.0': {}
 
-  '@techsquidtv/canvas-timeline@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@techsquidtv/canvas-timeline@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@techsquidtv/canvas-timeline-core': 0.7.0
-      '@techsquidtv/canvas-timeline-html-media-adapter': 0.7.0(@techsquidtv/canvas-timeline-react@0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
-      '@techsquidtv/canvas-timeline-react': 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@techsquidtv/canvas-timeline-renderer': 0.7.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@techsquidtv/canvas-timeline-utils': 0.7.0
+      '@techsquidtv/canvas-timeline-core': 0.8.0
+      '@techsquidtv/canvas-timeline-html-media-adapter': 0.8.0(@techsquidtv/canvas-timeline-react@0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-react': 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-renderer': 0.8.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@techsquidtv/canvas-timeline-utils': 0.8.0
       react: 19.3.1
     transitivePeerDependencies:
       - '@date-fns/tz'
