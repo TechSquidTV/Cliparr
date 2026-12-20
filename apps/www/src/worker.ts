@@ -20,6 +20,13 @@ export default {
         },
       );
     }
+    // The dev server redirects /try to /try/; keep production deterministic
+    // instead of depending on Workers Assets html_handling behind this Worker.
+    if (url.pathname === "/try") {
+      const target = new URL(request.url);
+      target.pathname = "/try/";
+      return Response.redirect(target, 307);
+    }
     // Workers Static Assets ignores Range; browser audio seeking needs 206 responses.
     if (
       ["GET", "HEAD"].includes(request.method) &&
