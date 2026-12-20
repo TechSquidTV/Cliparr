@@ -8,6 +8,7 @@
   ],
   "timezone": "America/New_York",
   "schedule": ["* 0-4 * * 6"],
+  "rebaseWhen": "conflicted",
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["* 0-4 * * 6"],
