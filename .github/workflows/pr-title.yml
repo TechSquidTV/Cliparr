@@ -8,9 +8,32 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+  # The merge queue waits for every required check on the merge group. Without
+  # this trigger a queued merge fails with "Validate title" never reported.
+  merge_group:
+    types:
+      - checks_requested
+    branches:
+      - main
 
 permissions:
+  contents: read
   pull-requests: read
+
+env:
+  # Shared by both validation paths so the allowed types stay in one place.
+  TITLE_TYPES: |-
+    build
+    chore
+    ci
+    docs
+    feat
+    fix
+    perf
+    refactor
+    security
+    style
+    test
 
 jobs:
   validate-title:
@@ -18,19 +41,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Lint PR title
+        if: github.event_name == 'pull_request'
         uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          types: |
-            build
-            chore
-            ci
-            docs
-            feat
-            fix
-            perf
-            refactor
-            security
-            style
-            test
+          types: ${{ env.TITLE_TYPES }}
+      # A merge group payload carries no pull request, so the action cannot read
+      # one. Resolve the queued pull request from the group ref
+      # (gh-readonly-queue/<base>/pr-<number>-<sha>) and apply the same types.
+      - name: Lint queued pull request title
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          number="$(sed -n 's#.*/pr-\([0-9]\{1,\}\)-.*#\1#p' <<<"${GITHUB_REF_NAME}")"
+          if [[ -z "${number}" ]]; then
+            echo "Could not resolve a pull request number from ${GITHUB_REF_NAME}." >&2
+            exit 1
+          fi
+          title="$(gh pr view "${number}" --repo "${GITHUB_REPOSITORY}" --json title --jq '.title')"
+          types="$(printf '%s' "${TITLE_TYPES}" | paste -sd'|' -)"
+          if ! grep -Eq "^(${types})(\([^)]*\))?!?: .+" <<<"${title}"; then
+            echo "Pull request #${number} title is not a Conventional Commit: ${title}" >&2
+            exit 1
+          fi
