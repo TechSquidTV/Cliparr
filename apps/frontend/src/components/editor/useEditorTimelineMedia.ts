@@ -86,11 +86,14 @@ function previewPlaybackOptions(
   const time = engine.getTime();
   const atEnd = Boolean(duration && compareRational(time, duration) >= 0);
   const atOut = Boolean(outPoint && compareRational(time, outPoint) === 0);
-  const replay = atEnd || (atOut && subtitleTarget !== toSeconds(time));
+  const subtitleSeek = subtitleTarget === toSeconds(time);
+  const replay = atEnd || (atOut && !subtitleSeek);
   const inRange =
     (!inPoint || compareRational(time, inPoint) >= 0) &&
     (!outPoint || compareRational(time, outPoint) < 0);
-  return { replay, respectInOut: replay || inRange };
+  // A subtitle jump may start playback outside the selection. Every other
+  // seek keeps the range policy, so preview still snaps to In and stops at Out.
+  return { replay, respectInOut: replay || inRange || !subtitleSeek };
 }
 
 interface LoadedMediaDetails {
@@ -325,12 +328,16 @@ export function useEditorTimelineMedia(
     engine,
     subtitleTarget,
   );
+  const playbackOptions = useMemo(
+    () => ({ respectInOut, loop: false }),
+    [respectInOut],
+  );
   const { pause, play, playing } = useTimelineMediaSync({
     adapter: previewTransport,
     ready: adapter.ready,
     layers: previewLayerSelectors,
     onError: handleMediaError,
-    playbackOptions: { respectInOut, loop: false },
+    playbackOptions,
   });
   const previewRequest = useRef(0);
   const loadPreviewSource = useMemo(
@@ -480,14 +487,7 @@ export function useEditorTimelineMedia(
     (seconds: number, source?: "subtitle") => {
       pausePlayback();
       const target = fromSeconds(seconds);
-      const { outPoint } = engine.getState();
-      setSubtitleTarget(
-        source === "subtitle" &&
-          outPoint &&
-          compareRational(target, outPoint) === 0
-          ? toSeconds(target)
-          : null,
-      );
+      setSubtitleTarget(source === "subtitle" ? toSeconds(target) : null);
       engine.updatePlayhead(target);
       if (
         adapter.sourceStateById.get(EDITOR_MEDIA_SOURCE_ID)?.status !== "ready"
