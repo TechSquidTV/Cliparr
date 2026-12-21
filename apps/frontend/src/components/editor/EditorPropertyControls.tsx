@@ -65,6 +65,7 @@ export function EditorPropertyAccordionItem<Value extends string>({
   children,
   fillAvailable = false,
   disabled = false,
+  disabledReason,
 }: {
   value: Value;
   title: string;
@@ -72,6 +73,7 @@ export function EditorPropertyAccordionItem<Value extends string>({
   children: ReactNode;
   fillAvailable?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
 }) {
   return (
     <Accordion.Item
@@ -84,12 +86,14 @@ export function EditorPropertyAccordionItem<Value extends string>({
       )}
     >
       <Accordion.Header
+        title={disabled ? disabledReason : undefined}
         className={cn(
           "m-0 flex shrink-0 items-center gap-2 border-b border-editor-border/70 bg-editor-panel-muted/55 px-3",
           fillAvailable ? "min-h-9" : "min-h-10 py-2",
         )}
       >
         <Accordion.Trigger
+          aria-description={disabled ? disabledReason : undefined}
           className={cn(
             "editor-control-focus group flex min-w-0 flex-1 items-center gap-2 bg-transparent text-left text-xs font-semibold uppercase tracking-[var(--tracking-caps-md)] text-sidebar-foreground transition-colors hover:text-foreground disabled:opacity-45",
             fillAvailable && "min-h-11 lg:min-h-9",

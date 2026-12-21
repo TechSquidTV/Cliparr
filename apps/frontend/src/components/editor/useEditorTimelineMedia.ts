@@ -75,7 +75,26 @@ const loadMediabunny = () => import("mediabunny");
 type PreviewLayer = keyof typeof previewLayerSelectors;
 
 const mediaTrackKinds = ["media"] as const;
-const previewPlaybackOptions = { respectInOut: true, loop: false } as const;
+
+// Playback policy is captured when the transport starts. A completed clip
+// replays from In, but a subtitle explicitly found at Out starts there.
+function previewPlaybackOptions(
+  engine: TimelineEngine,
+  subtitleTarget: number | null,
+) {
+  const { inPoint, outPoint, duration } = engine.getState();
+  const time = engine.getTime();
+  const atEnd = Boolean(duration && compareRational(time, duration) >= 0);
+  const atOut = Boolean(outPoint && compareRational(time, outPoint) === 0);
+  const subtitleSeek = subtitleTarget === toSeconds(time);
+  const replay = atEnd || (atOut && !subtitleSeek);
+  const inRange =
+    (!inPoint || compareRational(time, inPoint) >= 0) &&
+    (!outPoint || compareRational(time, outPoint) < 0);
+  // A subtitle jump may start playback outside the selection. Every other
+  // seek keeps the range policy, so preview still snaps to In and stops at Out.
+  return { replay, respectInOut: replay || inRange || !subtitleSeek };
+}
 
 interface LoadedMediaDetails {
   configurationId: symbol | null;
@@ -304,12 +323,21 @@ export function useEditorTimelineMedia(
         }),
     };
   }, [adapter, engine]);
+  const [subtitleTarget, setSubtitleTarget] = useState<number | null>(null);
+  const { replay, respectInOut } = previewPlaybackOptions(
+    engine,
+    subtitleTarget,
+  );
+  const playbackOptions = useMemo(
+    () => ({ respectInOut, loop: false }),
+    [respectInOut],
+  );
   const { pause, play, playing } = useTimelineMediaSync({
     adapter: previewTransport,
     ready: adapter.ready,
     layers: previewLayerSelectors,
     onError: handleMediaError,
-    playbackOptions: previewPlaybackOptions,
+    playbackOptions,
   });
   const previewRequest = useRef(0);
   const loadPreviewSource = useMemo(
@@ -456,9 +484,11 @@ export function useEditorTimelineMedia(
     [loadPreviewSource],
   );
   const seekToTime = useCallback(
-    (seconds: number) => {
+    (seconds: number, source?: "subtitle") => {
       pausePlayback();
-      engine.updatePlayhead(fromSeconds(seconds));
+      const target = fromSeconds(seconds);
+      setSubtitleTarget(source === "subtitle" ? toSeconds(target) : null);
+      engine.updatePlayhead(target);
       if (
         adapter.sourceStateById.get(EDITOR_MEDIA_SOURCE_ID)?.status !== "ready"
       ) {
@@ -476,12 +506,7 @@ export function useEditorTimelineMedia(
 
     const request = ++previewRequest.current;
     const state = engine.getState();
-    const currentSeconds = toSeconds(engine.getTime());
-    const inPointSeconds = state.inPoint ? toSeconds(state.inPoint) : 0;
-    const outPointSeconds = state.outPoint
-      ? toSeconds(state.outPoint)
-      : Number.POSITIVE_INFINITY;
-    if (currentSeconds < inPointSeconds || currentSeconds >= outPointSeconds) {
+    if (replay) {
       engine.updatePlayhead(state.inPoint ?? fromSeconds(0));
     }
 
@@ -498,10 +523,11 @@ export function useEditorTimelineMedia(
     if (previewRequest.current !== request) {
       return;
     }
+    setSubtitleTarget(null);
     setPlaybackError(
       result.ok || result.reason === "cancelled" ? "" : result.message,
     );
-  }, [adapter, engine, ensurePreview, pausePlayback, play, playing]);
+  }, [adapter, engine, ensurePreview, pausePlayback, play, playing, replay]);
   const getPlaybackTime = useCallback(
     () => (playing ? adapter.getClockTime() : toSeconds(engine.getTime())),
     [adapter, engine, playing],

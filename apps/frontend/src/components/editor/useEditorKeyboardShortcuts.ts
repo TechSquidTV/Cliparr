@@ -6,6 +6,7 @@ import {
 } from "@/components/editor/editorShortcutCommands";
 
 interface UseEditorKeyboardShortcutsProperties {
+  findSubtitles?: () => void;
   deleteSubtitle?: () => void;
   undo?: () => void;
   redo?: () => void;
@@ -26,6 +27,7 @@ interface UseEditorKeyboardShortcutsProperties {
 
 export function useEditorKeyboardShortcuts({
   togglePlay,
+  findSubtitles,
   deleteSubtitle,
   undo,
   redo,
@@ -48,6 +50,7 @@ export function useEditorKeyboardShortcuts({
 
   useEffect(() => {
     commandHandlersReference.current = {
+      "find-subtitles": findSubtitles,
       "delete-subtitle": deleteSubtitle,
       undo,
       redo,
@@ -87,7 +90,9 @@ export function useEditorKeyboardShortcuts({
       if (
         isInteractiveKeyboardTarget(
           event.target,
-          command === "undo" || command === "redo",
+          command === "undo" ||
+            command === "redo" ||
+            command === "find-subtitles",
         )
       ) {
         return;
@@ -128,7 +133,7 @@ export function useEditorKeyboardShortcuts({
 
 function isInteractiveKeyboardTarget(
   target: EventTarget | null,
-  historyCommand: boolean,
+  allowButtonFocus: boolean,
 ) {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -139,7 +144,7 @@ function isInteractiveKeyboardTarget(
   }
 
   return (
-    (!historyCommand &&
+    (!allowButtonFocus &&
       Boolean(
         target.closest(
           'button, a[href], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"]',

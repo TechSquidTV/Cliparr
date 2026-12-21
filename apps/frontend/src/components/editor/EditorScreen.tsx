@@ -58,6 +58,7 @@ import {
   type EditorSubtitleTab,
 } from "@/components/editor/EditorSubtitlePanel";
 import { EditorSubtitlePreview } from "@/components/editor/EditorSubtitlePreview";
+import { useSubtitleSearch } from "@/components/editor/EditorSubtitleSearch";
 import {
   completeEditorTimecode,
   EditorTimecodeProvider,
@@ -190,9 +191,10 @@ function EditorScreenContent({
   const endTime = outPoint ? toSeconds(outPoint) : duration;
   const isDesktopLayout = useEditorDesktopLayout();
   const [playbackSidebarOpen, setPlaybackSidebarOpen] = useState(true);
-  const [propertiesPanel, setPropertiesPanel] = useState<EditorTool | null>(
+  const [activePanel, setActivePanel] = useState<EditorTool | "find" | null>(
     () => (isDesktopLayout ? "subtitles" : null),
   );
+  const activeTool = activePanel === "find" ? null : activePanel;
   const timecodeTool = useEditorTimecodeEdit().draft?.tool;
   const [trackNamesVisible, setTrackNamesVisible] = useState(false);
   const mobileWorkspace = useRef<HTMLDivElement>(null);
@@ -200,7 +202,7 @@ function EditorScreenContent({
   const [subtitleTab, setSubtitleTab] = useState<EditorSubtitleTab>("text");
   useLayoutEffect(() => {
     if (!isDesktopLayout && timecodeTool) {
-      setPropertiesPanel(timecodeTool);
+      setActivePanel(timecodeTool);
       if (timecodeTool === "subtitles") {
         setSubtitleTab("timing");
       }
@@ -232,7 +234,7 @@ function EditorScreenContent({
     pausePlayback: timelineMedia.pausePlayback,
     onSubtitleCreated: () => {
       setPlaybackSidebarOpen(true);
-      setPropertiesPanel("subtitles");
+      setActivePanel("subtitles");
       setSubtitleTab("text");
     },
   });
@@ -269,7 +271,8 @@ function EditorScreenContent({
     window.addEventListener("resize", finishCropGesture);
     return () => window.removeEventListener("resize", finishCropGesture);
   }, [finishCropGesture]);
-  const connectWorkspace = useEditorInputViewport(finishCropGesture);
+  const { root: workspace, connectRoot: connectWorkspace } =
+    useEditorInputViewport(finishCropGesture);
   const editorHistory = {
     ...editHistory,
     undo: () => {
@@ -405,7 +408,8 @@ function EditorScreenContent({
     }
   }, [exporting, navigationBlocker]);
 
-  const cropEditing = propertiesPanel === "crop" && !exporting;
+  const cropEditing = activeTool === "crop" && !exporting;
+  const mobileCropEditing = cropEditing && !isDesktopLayout;
   let cropPreviewError: string | null = null;
   try {
     resolveVideoCrop(crop.state.region, previewVideoDimensions);
@@ -439,18 +443,18 @@ function EditorScreenContent({
     finishEditing();
     pausePlayback();
     setPlaybackSidebarOpen(true);
-    setPropertiesPanel("crop");
+    setActivePanel("crop");
     mobileWorkspace.current?.scrollTo({ top: 0 });
   };
   const closeTool = () => {
     finishEditing();
-    setPropertiesPanel(isDesktopLayout ? "subtitles" : null);
-    if (propertiesPanel === "crop") {
+    setActivePanel(isDesktopLayout ? "subtitles" : null);
+    if (activeTool === "crop") {
       mobileWorkspace.current?.scrollTo({ top: 0 });
     }
-    if (!isDesktopLayout && propertiesPanel) {
+    if (!isDesktopLayout && activeTool) {
       document
-        .querySelector<HTMLButtonElement>(`#editor-tool-${propertiesPanel}`)
+        .querySelector<HTMLButtonElement>(`#editor-tool-${activeTool}`)
         ?.focus();
     }
   };
@@ -529,6 +533,19 @@ function EditorScreenContent({
     max: EDITOR_MAX_ZOOM_SCALE,
   });
   const hasDuration = timelineMedia.metadataReady && duration > 0;
+  const centerTimeline = useCallback(
+    (timeSeconds: number) => {
+      setScrollLeft(
+        timelineScrollLeftForCenteredTime({
+          maxScrollLeft,
+          timeSeconds,
+          viewportWidth,
+          zoomScale,
+        }),
+      );
+    },
+    [maxScrollLeft, setScrollLeft, viewportWidth, zoomScale],
+  );
   const hasCenteredTimeline = useRef(false);
   useEffect(() => {
     if (
@@ -540,23 +557,8 @@ function EditorScreenContent({
       return;
     }
     hasCenteredTimeline.current = true;
-    setScrollLeft(
-      timelineScrollLeftForCenteredTime({
-        maxScrollLeft,
-        timeSeconds: startTime,
-        viewportWidth,
-        zoomScale,
-      }),
-    );
-  }, [
-    hasDuration,
-    inPoint,
-    maxScrollLeft,
-    setScrollLeft,
-    startTime,
-    viewportWidth,
-    zoomScale,
-  ]);
+    centerTimeline(startTime);
+  }, [centerTimeline, hasDuration, inPoint, startTime, viewportWidth]);
   const previousViewport = useRef<{
     width: number;
     centerSeconds: number;
@@ -642,21 +644,47 @@ function EditorScreenContent({
     [duration, setOutPoint, startTime],
   );
   const handleMarkInShortcut = useCallback(() => {
-    if (!duration || duration <= 0) {
+    const time = getPlaybackTime();
+    if (time >= endTime && duration > 0) {
+      const start = clampClipStartTime(time, duration, duration);
+      const end = clampClipEndTime(
+        start + (endTime - startTime),
+        start,
+        duration,
+      );
+      engine.setInOutRange(fromSeconds(start), fromSeconds(end));
       return;
     }
-
-    const nextStart = clampClipStartTime(getPlaybackTime(), endTime, duration);
-    setInPoint(fromSeconds(nextStart));
-  }, [duration, endTime, getPlaybackTime, setInPoint]);
+    handleStartTimeCommit(time);
+  }, [
+    duration,
+    endTime,
+    engine,
+    getPlaybackTime,
+    handleStartTimeCommit,
+    startTime,
+  ]);
   const handleMarkOutShortcut = useCallback(() => {
-    if (!duration || duration <= 0) {
+    const time = getPlaybackTime();
+    if (time <= startTime && duration > 0) {
+      const end = clampClipEndTime(time, 0, duration);
+      const start = clampClipStartTime(
+        end - (endTime - startTime),
+        end,
+        duration,
+      );
+      engine.setInOutRange(fromSeconds(start), fromSeconds(end));
       return;
     }
-
-    const nextEnd = clampClipEndTime(getPlaybackTime(), startTime, duration);
-    setOutPoint(fromSeconds(nextEnd));
-  }, [duration, getPlaybackTime, setOutPoint, startTime]);
+    handleEndTimeCommit(time);
+  }, [
+    duration,
+    endTime,
+    engine,
+    getPlaybackTime,
+    handleEndTimeCommit,
+    startTime,
+  ]);
   const handleClearInOutPoints = useCallback(() => {
     clearInOutPoints();
   }, [clearInOutPoints]);
@@ -706,7 +734,30 @@ function EditorScreenContent({
     },
     [duration, frameStepSeconds, getPlaybackTime, pausePlayback, seekToTime],
   );
+  const search = useSubtitleSearch({
+    currentTime,
+    loading: subtitleLoading,
+    open: activePanel === "find",
+    workspace,
+    onOpenChange(open) {
+      finishEditing();
+      if (open) {
+        setPlaybackSidebarOpen(true);
+      }
+      setActivePanel(open ? "find" : null);
+    },
+    onJump(timeSeconds) {
+      seekToTime(timeSeconds, "subtitle");
+      centerTimeline(timeSeconds);
+    },
+    cues: subtitleCues,
+    hasDuration,
+    mobile: !isDesktopLayout,
+    toolOpen: activeTool !== null,
+    getPlaybackTime,
+  });
   useEditorKeyboardShortcuts({
+    findSubtitles: search.open,
     deleteSubtitle: subtitles.handleDeleteSelectedSubtitle,
     undo: editorHistory.undo,
     redo: editorHistory.redo,
@@ -804,7 +855,7 @@ function EditorScreenContent({
       <EditorPreview
         crop={previewCrop}
         cropEditing={cropEditing}
-        fitHeight={cropEditing && !isDesktopLayout}
+        fitHeight={mobileCropEditing}
         videoDimensions={previewVideoDimensions}
         cropOverlay={
           cropEditing &&
@@ -861,13 +912,14 @@ function EditorScreenContent({
       pausePlayback();
     }
     setPlaybackSidebarOpen(true);
-    setPropertiesPanel(tool);
+    setActivePanel(tool);
   };
   const renderControls = (section: EditorControlsSection = "workspace") => (
     <EditorControls
       section={section}
+      subtitleSearch={search.mobileControl}
       onTrimClick={() => changeTool("trim")}
-      inspectorOpen={!isDesktopLayout && propertiesPanel !== null}
+      inspectorOpen={!isDesktopLayout && activeTool !== null}
       trackNamesVisible={trackNamesVisible}
       onTrackNamesVisibleChange={setTrackNamesVisible}
       historyControls={
@@ -923,7 +975,7 @@ function EditorScreenContent({
   const timelinePane = (
     <EditorTimelinePane
       variant={layoutVariant}
-      controls={cropEditing && !isDesktopLayout ? null : renderControls()}
+      controls={mobileCropEditing ? null : renderControls()}
       hasDuration={hasDuration}
       timeline={editorTimeline}
     />
@@ -977,7 +1029,7 @@ function EditorScreenContent({
     cropLoading
   );
   function renderMobileInspector() {
-    switch (propertiesPanel) {
+    switch (activeTool) {
       case "crop": {
         return cropControls;
       }
@@ -1020,14 +1072,14 @@ function EditorScreenContent({
     <EditorPropertyAccordion
       multiple={false}
       className="h-full"
-      value={propertiesPanel ? [propertiesPanel] : []}
+      value={activePanel ? [activePanel] : []}
       onValueChange={(panels) => {
         const next = panels[0] ?? "";
         if (next === "crop") {
           openCrop();
         } else {
           finishEditing();
-          setPropertiesPanel(next === "subtitles" ? "subtitles" : null);
+          setActivePanel(next === "subtitles" || next === "find" ? next : null);
         }
       }}
     >
@@ -1038,6 +1090,7 @@ function EditorScreenContent({
       >
         {renderSubtitlePanel("h-full min-h-0")}
       </EditorPropertyAccordionItem>
+      {search.panel}
       <EditorPropertyAccordionItem
         value="crop"
         title="Crop"
@@ -1087,10 +1140,20 @@ function EditorScreenContent({
   return (
     <div
       ref={connectWorkspace}
+      tabIndex={-1}
       className="editor-session relative flex flex-col overflow-hidden bg-editor-workspace text-foreground"
       onPointerDownCapture={guardEditorEdit}
       onClickCapture={guardEditorEdit}
       onKeyDownCapture={guardEditorEdit}
+      onKeyDown={(event) => {
+        if (
+          event.target === event.currentTarget &&
+          event.key === "Escape" &&
+          activePanel === "find"
+        ) {
+          setActivePanel(null);
+        }
+      }}
       onCompositionEndCapture={() => {
         const action = compositionAction.current;
         compositionAction.current = null;
@@ -1161,7 +1224,7 @@ function EditorScreenContent({
         ) : (
           <EditorMobileLayout
             ref={mobileWorkspace}
-            tool={propertiesPanel}
+            tool={activeTool}
             onToolChange={changeTool}
             onDone={closeTool}
             cropDisabled={cropDisabled}
