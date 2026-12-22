@@ -33,11 +33,11 @@ export function GithubIcon({ className }: { className?: string }) {
 export function DashboardMobileMenu({
   appVersion,
   latestRelease,
-  onDisconnect,
+  onSignOut,
 }: {
   appVersion: string;
   latestRelease: LatestReleaseInfo | null;
-  onDisconnect: () => Promise<void> | void;
+  onSignOut: () => Promise<void> | void;
 }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -128,14 +128,14 @@ export function DashboardMobileMenu({
               render={
                 <button
                   type="button"
-                  onClick={() => void onDisconnect()}
+                  onClick={() => void onSignOut()}
                   className={menuItemClassName}
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className={iconClassName}>
                       <LogOut className="h-4 w-4" />
                     </span>
-                    <span className="truncate">Disconnect</span>
+                    <span className="truncate">Sign out of this browser</span>
                   </span>
                 </button>
               }

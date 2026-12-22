@@ -27,11 +27,14 @@ import {
 } from "@/components/editor/editorTimelineEngine";
 import { buildSubtitleExportSummary } from "@/components/editor/subtitleExportSummary";
 import { useEditorHistory } from "@/components/editor/useEditorHistory";
-import { useSubtitleCues } from "@/components/editor/useSubtitleCues";
+import {
+  type SubtitleImportSource,
+  useSubtitleCues,
+} from "@/components/editor/useSubtitleCues";
+import { createLocalId } from "@/lib/createLocalId";
 import { normalizeSubtitleCueText } from "@/lib/subtitles/normalizeSubtitleCueText";
 import {
   selectPreferredSubtitleTrack,
-  subtitleTrackKey,
   subtitleTrackUnavailableMessage,
 } from "@/lib/subtitles/selectPreferredSubtitleTrack";
 import {
@@ -109,11 +112,11 @@ export function useEditorSubtitles({
   );
   const [initialized, setInitialized] = useState(Boolean(initialDraft));
   const initialImportStarted = useRef(Boolean(initialDraft));
-  const [importTrack, setImportTrack] = useState<PlaybackSubtitleTrack | null>(
+  const [importSource, setImportSource] = useState<SubtitleImportSource | null>(
     null,
   );
   const [pendingImport, setPendingImport] =
-    useState<PlaybackSubtitleTrack | null>(null);
+    useState<SubtitleImportSource | null>(null);
   const [subtitleError, setSubtitleError] = useState<string | null>(null);
   const [clearPending, setClearPending] = useState(false);
   const [textEdit, setTextEdit] = useState<SubtitleTextEdit | null>(null);
@@ -124,16 +127,14 @@ export function useEditorSubtitles({
   const textCommitPending = useRef(false);
   const history = useEditorHistory(engine, mediaReady && initialized);
   const { runAction } = history;
-  const download = useSubtitleCues({
-    selectedSubtitleTrack: importTrack,
-    subtitleEnabled: importTrack !== null,
+  const loaded = useSubtitleCues({
+    source: importSource,
     providerId: session.source.providerId,
   });
-  const { resetSubtitleCues } = download;
-  const subtitleLoading = importTrack !== null;
+  const subtitleLoading = importSource !== null;
   const [subtitleLoadingSlow, setSubtitleLoadingSlow] = useState(false);
   useEffect(() => {
-    if (!importTrack) {
+    if (!importSource || importSource instanceof File) {
       return;
     }
     const timeout = globalThis.setTimeout(() => {
@@ -143,7 +144,7 @@ export function useEditorSubtitles({
       globalThis.clearTimeout(timeout);
       setSubtitleLoadingSlow(false);
     };
-  }, [importTrack]);
+  }, [importSource]);
 
   useEffect(() => {
     saveSubtitleStyleSettings(subtitleStyleSettings);
@@ -158,52 +159,41 @@ export function useEditorSubtitles({
       session.selectedSubtitleTrack,
     );
     if (track) {
-      setImportTrack(track);
+      setImportSource(track);
     } else {
       setInitialized(true);
     }
   }, [duration, mediaReady, session.selectedSubtitleTrack, subtitleTracks]);
 
   useEffect(() => {
-    if (!importTrack || !mediaReady) {
+    if (!loaded || !mediaReady) {
       return;
     }
-    if (download.subtitleError) {
-      setSubtitleError(download.subtitleError);
-      setImportTrack(null);
-      resetSubtitleCues();
-      setInitialized(true);
-    } else if (
-      download.loadedSubtitleTrackKey === subtitleTrackKey(importTrack)
-    ) {
+    if ("error" in loaded) {
+      setSubtitleError(loaded.error);
+    } else {
       // One import namespace preserves uniqueness across restored drafts; cue
       // identities within the batch need only a cheap index.
-      const importId = crypto.randomUUID();
+      const importId = createLocalId();
       runAction(() => {
-        synchronizeEditorTimelineSubtitles(engine, {
+        const imported = synchronizeEditorTimelineSubtitles(engine, {
+          requireUsableCue: true,
           // Provider identifiers are not editor identities.
-          cues: download.subtitleCues.map((cue, index) => ({
+          cues: loaded.cues.map((cue, index) => ({
             ...cue,
             id: `${importId}:${index}`,
           })),
         });
+        if (imported) {
+          selectClip(null);
+        } else {
+          setSubtitleError("No captions overlap this video.");
+        }
       });
-      selectClip(null);
-      setImportTrack(null);
-      resetSubtitleCues();
-      setInitialized(true);
     }
-  }, [
-    download.loadedSubtitleTrackKey,
-    download.subtitleCues,
-    download.subtitleError,
-    engine,
-    importTrack,
-    mediaReady,
-    resetSubtitleCues,
-    runAction,
-    selectClip,
-  ]);
+    setImportSource(null);
+    setInitialized(true);
+  }, [engine, loaded, mediaReady, runAction, selectClip]);
 
   const commitText = useCallback(() => {
     if (textComposing.current) {
@@ -298,32 +288,24 @@ export function useEditorSubtitles({
     ) !== null;
 
   function cancelImport() {
-    setImportTrack(null);
-    resetSubtitleCues();
+    setImportSource(null);
     setInitialized(true);
   }
-  function beginImport(track: PlaybackSubtitleTrack) {
+  function beginImport(source: SubtitleImportSource) {
     commitText();
-    resetSubtitleCues();
     setSubtitleError(null);
     setPendingImport(null);
-    setImportTrack(track);
+    setImportSource(source);
   }
-  function requestImport(key: string) {
+  function requestImport(source: SubtitleImportSource) {
     if (!canEditSubtitles) {
-      return;
-    }
-    const track = subtitleTracks.find(
-      (candidate) => subtitleTrackKey(candidate) === key,
-    );
-    if (!track) {
       return;
     }
     if (subtitleCues.length > 0) {
       commitText();
-      setPendingImport(track);
+      setPendingImport(source);
     } else {
-      beginImport(track);
+      beginImport(source);
     }
   }
   function addSubtitle() {
@@ -497,7 +479,7 @@ export function useEditorSubtitles({
     },
     confirmClear: clearSubtitles,
     cancelClear: () => setClearPending(false),
-    canImportSubtitles: canEditSubtitles && subtitleTracks.length > 0,
+    canImportSubtitles: canEditSubtitles,
     canAddSubtitle,
     addSubtitle,
     focusRevision,

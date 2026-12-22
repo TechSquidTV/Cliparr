@@ -17,7 +17,7 @@ void test("does not render dashboard PWA nudge in default server markup", () => 
         onSelectSession: () => {},
         onOpenLocalVideo: () => {},
         onOpenSources: () => {},
-        onDisconnect: () => {},
+        onSignOut: () => {},
       }),
     ),
   );

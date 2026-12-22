@@ -1,4 +1,3 @@
-import { cliparrClient } from "@/api/cliparrClient";
 import {
   type BrowserFileHandle,
   type BrowserFilePermissionState,
@@ -10,6 +9,7 @@ import {
   titleFromFileName,
   titleFromUrl,
 } from "@/components/editor/editorMedia";
+import { createLocalId } from "@/lib/createLocalId";
 import { VIDEO_PICKER_TYPES } from "@/lib/localMediaFormats";
 import { isHlsPlaylistUrl } from "@/lib/mediaSource";
 
@@ -67,17 +67,6 @@ interface BrowserWithFilePicker extends Window {
 }
 
 const memoryRecords = new Map<string, LocalMediaRecord>();
-
-function createId() {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-
-  return `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 function nowIsoString() {
   return new Date().toISOString();
@@ -192,22 +181,15 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-async function createUrlSource(
-  record: StoredUrlRecord,
-): Promise<EditorUrlMediaSource> {
-  const proxied = await cliparrClient.createLocalMediaUrl(record.url);
+export type LocalMediaUrlResolver = (
+  url: string,
+  hls: boolean,
+) => Promise<EditorUrlMediaSource>;
 
-  return {
-    kind: "url",
-    role: "direct-url",
-    label: record.hls ? "HLS URL" : "URL",
-    url: proxied.mediaUrl,
-    originalUrl: record.url,
-    hls: record.hls || proxied.hls,
-  };
-}
-
-async function sessionFromRecord(record: LocalMediaRecord) {
+async function sessionFromRecord(
+  record: LocalMediaRecord,
+  resolveUrl?: LocalMediaUrlResolver,
+) {
   if (record.kind === "memory-file") {
     return buildLocalEditorSession({
       id: record.id,
@@ -224,10 +206,14 @@ async function sessionFromRecord(record: LocalMediaRecord) {
     });
   }
 
+  if (!resolveUrl) {
+    throw new Error("Open a video file to continue.");
+  }
+
   return buildLocalEditorSession({
     id: record.id,
     title: record.title,
-    source: await createUrlSource(record),
+    source: await resolveUrl(record.url, record.hls),
   });
 }
 
@@ -304,7 +290,7 @@ export async function createLocalSessionFromFile(file: File) {
   const timestamps = nowIsoString();
   const metadata = fileMetadata(file);
   const record: MemoryFileRecord = {
-    id: createId(),
+    id: createLocalId(),
     kind: "memory-file",
     title: titleFromFileName(metadata.name),
     createdAt: timestamps,
@@ -329,7 +315,7 @@ export async function createLocalSessionFromPicker() {
   }
 
   try {
-    const handles = await picker({
+    const handles = await picker.call(window, {
       excludeAcceptAllOption: false,
       multiple: false,
       types: VIDEO_PICKER_TYPES,
@@ -343,7 +329,7 @@ export async function createLocalSessionFromPicker() {
     const metadata = fileMetadata(file);
     const timestamps = nowIsoString();
     const record: StoredFileHandleRecord = {
-      id: createId(),
+      id: createLocalId(),
       kind: "file-handle",
       title: titleFromFileName(metadata.name || handle.name),
       createdAt: timestamps,
@@ -373,7 +359,10 @@ export async function createLocalSessionFromPicker() {
   }
 }
 
-export async function createLocalSessionFromUrl(value: string) {
+export async function createLocalSessionFromUrl(
+  value: string,
+  resolveUrl: LocalMediaUrlResolver,
+) {
   const validation = validateLocalMediaUrl(value);
   if (!validation.ok) {
     return {
@@ -384,7 +373,7 @@ export async function createLocalSessionFromUrl(value: string) {
 
   const timestamps = nowIsoString();
   const record: StoredUrlRecord = {
-    id: createId(),
+    id: createLocalId(),
     kind: "url",
     title: titleFromUrl(validation.url),
     url: validation.url,
@@ -395,7 +384,7 @@ export async function createLocalSessionFromUrl(value: string) {
 
   let session: EditorSession;
   try {
-    session = await sessionFromRecord(record);
+    session = await sessionFromRecord(record, resolveUrl);
   } catch (error) {
     return {
       status: "invalid" as const,
@@ -414,14 +403,17 @@ export async function createLocalSessionFromUrl(value: string) {
 
 export async function resolveLocalMediaSession(
   id: string,
-  options: { requestPermission?: boolean } = {},
+  options: {
+    requestPermission?: boolean;
+    resolveUrl?: LocalMediaUrlResolver;
+  } = {},
 ): Promise<LocalMediaResolution> {
   const memoryRecord = memoryRecords.get(id);
   if (memoryRecord) {
     try {
       return {
         status: "ready",
-        session: await sessionFromRecord(memoryRecord),
+        session: await sessionFromRecord(memoryRecord, options.resolveUrl),
       };
     } catch (error) {
       return {
@@ -457,7 +449,7 @@ export async function resolveLocalMediaSession(
     try {
       return {
         status: "ready",
-        session: await sessionFromRecord(storedRecord),
+        session: await sessionFromRecord(storedRecord, options.resolveUrl),
       };
     } catch (error) {
       return {
